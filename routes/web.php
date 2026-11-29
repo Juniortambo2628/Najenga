@@ -143,6 +143,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // A milestone's stage payment, released by the client (step 1.7)
     Route::post('/timelines/{timeline}/release-payment', [\App\Http\Controllers\StagePaymentController::class, 'release'])->name('timelines.release-payment');
 
+    // Floor plans: the plan's rooms as zones (docs/plan-drawings.md, phase 2)
+    Route::get('/floor-plans', [\App\Http\Controllers\FloorPlanController::class, 'index'])->name('floor-plans.index');
+    Route::post('/floor-plans', [\App\Http\Controllers\FloorPlanController::class, 'store'])->name('floor-plans.store');
+    Route::get('/floor-plans/{floorPlan}', [\App\Http\Controllers\FloorPlanController::class, 'show'])->name('floor-plans.show');
+    Route::patch('/floor-plans/{floorPlan}', [\App\Http\Controllers\FloorPlanController::class, 'update'])->name('floor-plans.update');
+    Route::post('/floor-plans/{floorPlan}/read', [\App\Http\Controllers\FloorPlanController::class, 'read'])->name('floor-plans.read');
+    Route::delete('/floor-plans/{floorPlan}', [\App\Http\Controllers\FloorPlanController::class, 'destroy'])->name('floor-plans.destroy');
+
     // Zones: a project's parts (docs/plan-drawings.md, phase 1)
     Route::get('/zones', [\App\Http\Controllers\ZoneController::class, 'index'])->name('zones.index');
     Route::post('/zones', [\App\Http\Controllers\ZoneController::class, 'store'])->name('zones.store');

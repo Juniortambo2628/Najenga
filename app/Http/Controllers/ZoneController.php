@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Page;
 use App\Http\Requests\StoreZoneRequest;
 use App\Http\Requests\UpdateZoneRequest;
+use App\Models\FloorPlan;
 use App\Models\Project;
 use App\Models\ProjectTimeline;
 use App\Models\ProjectZone;
@@ -33,6 +34,9 @@ class ZoneController extends Controller
 
         return Page::render('Zones/Index', [
             'zones' => $zones->map->toSummary()->values(),
+            'plans' => FloorPlan::whereIn('project_id', $projects->keys())
+                ->orderBy('position')->orderBy('id')->get()
+                ->map(fn (FloorPlan $plan) => FloorPlanController::present($plan))->values(),
             'projects' => $this->getClientProjects()->map(fn (array $project) => [
                 ...$project,
                 'currency' => $projects[$project['id']]->currency ?? 'KES',
@@ -52,6 +56,10 @@ class ZoneController extends Controller
                 ...$summary,
                 'project' => ['id' => $zone->project->id, 'name' => $zone->project->name, 'currency' => $zone->project->currency ?? 'KES'],
             ],
+            // The floor plan with this zone's room on it, to show where it is.
+            'plan' => ($plan = FloorPlan::where('project_id', $zone->project_id)->get()
+                ->first(fn (FloorPlan $p) => collect($p->roomList())->contains('zone_id', $zone->id)))
+                ? FloorPlanController::present($plan) : null,
             'milestones' => $zone->milestones()
                 ->withCount(['checkpoints', 'checkpoints as checkpoints_signed_count' => fn ($q) => $q->whereNotNull('signed_off_at')])
                 ->orderBy('start_date')

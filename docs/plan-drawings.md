@@ -39,17 +39,14 @@ waits for the photo.
 
 ## Phase 2: the plan becomes the project's map
 
-- **Plan to rooms**: a drawing (a document in the `drawing` category) is read
-  by Claude (one call per plan) into rooms: shapes, names, sizes. The user
-  corrects them in a simple editor, and each room becomes a zone
-  (`project_zones.outline`, `project_zones.document_id`).
-- **Progress map**: the plan with each room coloured by its milestones'
-  progress. A 2D overlay.
-- **Pins**: `annotations` already holds a position on any record. On the plan,
-  a pin is a photo taken there, an issue (opening a to-do) or a checkpoint.
-  Clicking a room lists everything that happened in it.
-- Needs: a Claude API key on the server, and a decision on the plan formats
-  accepted (PDF, photo of a paper plan).
+| Step | What | Status |
+|---|---|---|
+| 2.1 | **Floor plans** (`floor_plans`): a plan from a PDF (its first page, drawn in the browser with pdf.js) or a photo of a paper plan, kept as an image; or from a drawing already in Documents. Several per project (one per floor). | This PR |
+| 2.2 | **Rooms**: shapes on the plan (x and y from 0 to 1 across the image), each with a name, an optional area and a zone. **Claude reads them** (`FloorPlanReader`: one call per read, Claude Opus 5.5 with structured output, run after the response; the page follows it). People correct them in the editor: pick a room, drag its corners or the whole room (arrow keys move a corner), add and remove rooms. On save, a room without a zone can get a new zone of its own name. Without an API key, rooms are drawn by hand. | This PR |
+| 2.3 | **Progress map**: the plan with each room coloured by its zone's checkpoints signed off, on the Zones page (one tab per floor) and on a zone's page (its room picked out). A room opens its zone. | This PR |
+| 2.4 | **Pins**: `annotations` already holds a position on any record. On the plan, a pin is a photo taken there, an issue (opening a to-do) or a checkpoint. Clicking a room lists everything that happened in it. | Next |
+
+Needs: `ANTHROPIC_API_KEY` on the server for Claude to read plans (`config/services.php` → `anthropic`). Each read is one request with the plan image.
 
 ## Phase 3: the house in 3D, in the browser
 

@@ -1,0 +1,180 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Page;
+use App\Jobs\ReadFloorPlan;
+use App\Models\Document;
+use App\Models\FloorPlan;
+use App\Models\Project;
+use App\Models\ProjectZone;
+use App\Rules\ZoneInProject;
+use App\Services\FloorPlans\FloorPlanReader;
+use App\Traits\AttachesMediaFromRequest;
+use App\Traits\HasProjectScope;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+/**
+ * Floor plans (docs/plan-drawings.md, phase 2): a plan as an image, its rooms
+ * read by Claude or drawn by hand, each room one of the project's zones.
+ */
+class FloorPlanController extends Controller
+{
+    use AttachesMediaFromRequest, HasProjectScope;
+
+    public function index(Request $request)
+    {
+        $projects = $this->getClientProjects();
+
+        return Page::render('FloorPlans/Index', [
+            'plans' => FloorPlan::whereIn('project_id', $projects->pluck('id'))
+                ->orderBy('position')->orderBy('id')->get()
+                ->map(fn (FloorPlan $plan) => self::present($plan)),
+            'projects' => $projects,
+            // Drawings already uploaded, to make a plan from.
+            'drawings' => Document::whereIn('project_id', $this->getEditableProjects()->pluck('id'))
+                ->where('category', 'drawing')
+                ->latest()->take(50)->get()
+                ->filter(fn (Document $doc) => self::readableMime($doc->mime_type))
+                ->map(fn (Document $doc) => [
+                    'id' => $doc->id,
+                    'project_id' => $doc->project_id,
+                    'title' => $doc->title,
+                    'mime_type' => $doc->mime_type,
+                    'url' => $doc->getFirstMediaUrl('files') ?: null,
+                ])->values(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'project_id' => 'required|exists:projects,id,deleted_at,NULL',
+            'title' => 'required|string|max:191',
+            // The browser sends the plan as an image: a PDF's first page drawn, or the photo itself.
+            'image' => 'required|file|mimes:jpg,jpeg,png,webp|max:15360',
+            'width' => 'nullable|integer|min:1|max:20000',
+            'height' => 'nullable|integer|min:1|max:20000',
+            'document_id' => ['nullable', 'integer', Rule::exists('documents', 'id')->where('project_id', $request->input('project_id'))],
+        ]);
+        $this->authorize('update', Project::findOrFail($data['project_id']));
+
+        $plan = FloorPlan::create([
+            ...collect($data)->except('image')->all(),
+            'user_id' => $request->user()->id,
+            'rooms' => [],
+            'position' => (int) FloorPlan::where('project_id', $data['project_id'])->max('position') + 1,
+        ]);
+        $this->attachUploadedFile($plan, $request->file('image'), 'plan');
+
+        return redirect()->route('floor-plans.show', $plan)->with('success', 'Floor plan added. Now mark its rooms.');
+    }
+
+    public function show(Request $request, FloorPlan $floorPlan, FloorPlanReader $reader)
+    {
+        $this->authorize('view', $floorPlan);
+
+        return Page::render('FloorPlans/Show', [
+            'plan' => self::present($floorPlan->load('project')),
+            'zones' => ProjectZone::where('project_id', $floorPlan->project_id)->withProgress()
+                ->orderBy('position')->orderBy('id')->get()->map->toSummary()->values(),
+            'can' => [
+                'update' => $request->user()->can('update', $floorPlan),
+                'read' => $reader->available(),
+            ],
+        ]);
+    }
+
+    public function update(Request $request, FloorPlan $floorPlan)
+    {
+        $this->authorize('update', $floorPlan);
+
+        $data = $request->validate([
+            'title' => 'sometimes|required|string|max:191',
+            'rooms' => 'sometimes|array|max:200',
+            'rooms.*.key' => 'nullable|string|max:40',
+            'rooms.*.name' => 'required|string|max:80',
+            'rooms.*.zone_id' => ['nullable', 'integer', new ZoneInProject($floorPlan->project_id)],
+            'rooms.*.area_m2' => 'nullable|numeric|min:0|max:100000',
+            'rooms.*.outline' => 'required|array|min:3|max:100',
+            'rooms.*.outline.*' => 'array|size:2',
+            'rooms.*.outline.*.*' => 'numeric|between:0,1',
+            // Rooms not yet in a zone each get a new zone of their own name.
+            'create_zones' => 'boolean',
+        ]);
+
+        if (array_key_exists('rooms', $data)) {
+            $position = (int) ProjectZone::where('project_id', $floorPlan->project_id)->max('position');
+            $data['rooms'] = array_map(function (array $room) use ($request, $floorPlan, &$position) {
+                $zoneId = $room['zone_id'] ?? null;
+                if (! $zoneId && $request->boolean('create_zones')) {
+                    $zoneId = ProjectZone::create(['project_id' => $floorPlan->project_id, 'name' => $room['name'], 'position' => ++$position])->id;
+                }
+
+                return [
+                    'key' => ($room['key'] ?? null) ?: (string) Str::ulid(),
+                    'name' => $room['name'],
+                    'zone_id' => $zoneId ? (int) $zoneId : null,
+                    'area_m2' => isset($room['area_m2']) ? (float) $room['area_m2'] : null,
+                    'outline' => array_map(fn ($p) => [round((float) $p[0], 4), round((float) $p[1], 4)], $room['outline']),
+                ];
+            }, array_values($data['rooms']));
+        }
+
+        $floorPlan->update(collect($data)->except('create_zones')->all());
+
+        return redirect()->back()->with('success', 'Floor plan saved');
+    }
+
+    /** Claude reads the rooms, after the response is sent; the page follows read_status. */
+    public function read(FloorPlan $floorPlan, FloorPlanReader $reader)
+    {
+        $this->authorize('update', $floorPlan);
+
+        if (! $reader->available()) {
+            return redirect()->back()->with('error', 'Reading plans needs an Anthropic API key on the server. You can still draw the rooms by hand.');
+        }
+        if ($floorPlan->read_status === 'reading' && $floorPlan->updated_at?->gt(now()->subMinutes(5))) {
+            return redirect()->back()->with('error', 'Claude is already reading this plan.');
+        }
+
+        $floorPlan->update(['read_status' => 'reading', 'read_error' => null]);
+        ReadFloorPlan::dispatch($floorPlan)->afterResponse();
+
+        return redirect()->back()->with('success', 'Claude is reading the plan. This takes up to a minute.');
+    }
+
+    public function destroy(FloorPlan $floorPlan)
+    {
+        $this->authorize('delete', $floorPlan);
+
+        $floorPlan->delete();
+
+        return redirect()->route('floor-plans.index')->with('success', 'Floor plan deleted. Its zones stay.');
+    }
+
+    /** @return array<string, mixed> */
+    public static function present(FloorPlan $plan): array
+    {
+        return [
+            'id' => $plan->id,
+            'project_id' => $plan->project_id,
+            'project_name' => $plan->project?->name,
+            'title' => $plan->title,
+            'image_url' => $plan->image_url,
+            'width' => $plan->width,
+            'height' => $plan->height,
+            'rooms' => $plan->roomList(),
+            'read_status' => $plan->read_status,
+            'read_error' => $plan->read_error,
+            'read_at' => $plan->read_at?->toIso8601String(),
+        ];
+    }
+
+    private static function readableMime(?string $mime): bool
+    {
+        return $mime === 'application/pdf' || str_starts_with((string) $mime, 'image/');
+    }
+}
