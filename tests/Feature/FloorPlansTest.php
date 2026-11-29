@@ -194,4 +194,25 @@ class FloorPlansTest extends TestCase
             ->getJson("/zones/{$zone->id}", ['X-Kit-Page' => 'true'])
             ->assertJsonPath('props.plan.title', 'Ground floor');
     }
+
+    public function test_the_3d_view_carries_each_zones_sign_off_dates(): void
+    {
+        $zone = ProjectZone::factory()->create(['project_id' => $this->project->id, 'name' => 'Kitchen']);
+        $plan = $this->plan(['rooms' => [['key' => 'a', 'name' => 'Kitchen', 'zone_id' => $zone->id, 'area_m2' => 16, 'outline' => $this->square(0.1, 0.1)]]]);
+        $milestone = \App\Models\ProjectTimeline::factory()->create(['project_id' => $this->project->id, 'zone_id' => $zone->id, 'start_date' => '2026-06-01', 'end_date' => '2026-07-01', 'status' => 'in_progress']);
+        \App\Models\MilestoneCheckpoint::create(['project_timeline_id' => $milestone->id, 'title' => 'Pipe', 'done_at' => '2026-06-10', 'signed_off_at' => '2026-06-12 10:00:00']);
+        \App\Models\MilestoneCheckpoint::create(['project_timeline_id' => $milestone->id, 'title' => 'Tiles']);
+
+        $this->actingAs($this->viewer)
+            ->getJson("/floor-plans/{$plan->id}/3d", ['X-Kit-Page' => 'true'])
+            ->assertOk()
+            ->assertJsonPath('component', 'FloorPlans/View3d')
+            ->assertJsonPath('props.zones.0.name', 'Kitchen')
+            ->assertJsonPath('props.zones.0.checkpoints', ['2026-06-12', null])
+            ->assertJsonPath('props.zones.0.milestones.0.end_date', '2026-07-01')
+            ->assertJsonPath('props.range.start', min('2026-06-01', $this->project->start_date?->format('Y-m-d') ?? '2026-06-01'));
+
+        $stranger = User::factory()->create(['role' => 'client']);
+        $this->actingAs($stranger)->get("/floor-plans/{$plan->id}/3d")->assertForbidden();
+    }
 }
