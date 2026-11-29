@@ -24,13 +24,13 @@ The ground everything else stands on. No AI.
 
 | Step | What | Status |
 |---|---|---|
-| 1.1 | **Zones**: a project's parts (Kitchen, Living room, Garden), each with an optional budget. `project_zones`; a nullable `zone_id` on milestones (`project_timelines`), expenses, photos and documents. A record keeps its zone only while it stays in the zone's project. | This PR |
-| 1.2 | **Zones page** (`/zones`): the switcher's project, one card per zone: spent against its budget, milestones done, checkpoints signed off, photos. Add, rename, re-budget and delete zones. **Zone page** (`/zones/{zone}`): that zone's milestones, latest photos and expenses. | This PR |
-| 1.3 | **Zone on the forms**: milestone, expense, photo and document forms (create, upload and edit) get a Zone field listing the chosen project's zones. Hidden while the project has none. | This PR |
-| 1.4 | **Checkpoints** on a milestone (`milestone_checkpoints`): what must be true before it counts as done ("Waste pipe 450 mm from the corner"). Editors add them and mark them done, with a photo of the project as evidence where the checkpoint asks for one. The project's client signs each one off. Shown on the milestone's page. | This PR |
-| 1.5 | **Progress**: a milestone's progress is its checkpoints signed off out of all of them. Shown on the timeline, the zone cards and the project's Overview. | This PR |
-| 1.6 | Zone on to-dos (`tasks.zone_id`), and a zone's open to-dos on its page. | Next |
-| 1.7 | **Stage payments**: an amount on a milestone, released when its checkpoints are signed off; the payment becomes an expense in that zone. | Next, after a decision on who releases the money |
+| 1.1 | **Zones**: a project's parts (Kitchen, Living room, Garden), each with an optional budget. `project_zones`; a nullable `zone_id` on milestones (`project_timelines`), expenses, photos and documents. A record keeps its zone only while it stays in the zone's project. | Done (#107) |
+| 1.2 | **Zones page** (`/zones`): the switcher's project, one card per zone: spent against its budget, milestones done, checkpoints signed off, photos. Add, rename, re-budget and delete zones. **Zone page** (`/zones/{zone}`): that zone's milestones, latest photos and expenses. | Done (#107) |
+| 1.3 | **Zone on the forms**: milestone, expense, photo and document forms (create, upload and edit) get a Zone field listing the chosen project's zones. Hidden while the project has none. | Done (#107) |
+| 1.4 | **Checkpoints** on a milestone (`milestone_checkpoints`): what must be true before it counts as done ("Waste pipe 450 mm from the corner"). Editors add them and mark them done, with a photo of the project as evidence where the checkpoint asks for one. The project's client signs each one off. Shown on the milestone's page. | Done (#107) |
+| 1.5 | **Progress**: a milestone's progress is its checkpoints signed off out of all of them. Shown on the timeline, the zone cards and the project's Overview. | Done (#107) |
+| 1.6 | Zone on to-dos (`tasks.zone_id`), and a zone's open to-dos on its page. | This PR |
+| 1.7 | **Stage payments**: an amount on a milestone. The project's client releases it once every checkpoint is signed off; it becomes an expense (approved) in the milestone's project and zone, and the amount can't change after. | This PR |
 
 **Who does what.** Owners and editors manage zones, milestones and
 checkpoints. Viewers read. Only the project's client (`projects.client_id`, the

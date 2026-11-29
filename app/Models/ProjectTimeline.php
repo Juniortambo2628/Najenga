@@ -25,6 +25,7 @@ class ProjectTimeline extends Model
         'end_date',
         'status',
         'priority',
+        'payment_amount',
     ];
 
     protected function casts(): array
@@ -32,6 +33,8 @@ class ProjectTimeline extends Model
         return [
             'start_date' => 'date',
             'end_date' => 'date',
+            'payment_amount' => 'decimal:2',
+            'payment_released_at' => 'datetime',
         ];
     }
 
@@ -41,6 +44,40 @@ class ProjectTimeline extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function paymentReleasedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'payment_released_by');
+    }
+
+    /** The expense its released stage payment became. */
+    public function paymentExpense(): BelongsTo
+    {
+        return $this->belongsTo(Expense::class, 'payment_expense_id');
+    }
+
+    /**
+     * Why its stage payment can't be released yet, or null when it can: it
+     * has an amount, isn't released, and every checkpoint is signed off.
+     */
+    public function paymentBlocker(): ?string
+    {
+        if (! $this->payment_amount || (float) $this->payment_amount <= 0) {
+            return 'This milestone has no stage payment.';
+        }
+        if ($this->payment_released_at) {
+            return 'This payment was already released.';
+        }
+        $total = $this->checkpoints()->count();
+        if ($total === 0) {
+            return 'Add checkpoints first: a payment is released once they are all signed off.';
+        }
+        if ($this->checkpoints()->whereNull('signed_off_at')->exists()) {
+            return 'Every checkpoint needs signing off first.';
+        }
+
+        return null;
     }
 
     /**

@@ -104,7 +104,7 @@ class ProjectTimelineController extends Controller
         $this->authorize('view', $timeline);
 
         $user = auth()->user();
-        $timeline->load(['project:id,name,client_id', 'zone:id,name', 'checkpoints.photo', 'checkpoints.doneBy', 'checkpoints.signedOffBy']);
+        $timeline->load(['project:id,name,client_id,currency', 'zone:id,name', 'paymentExpense:id', 'paymentReleasedBy', 'checkpoints.photo', 'checkpoints.doneBy', 'checkpoints.signedOffBy']);
         $canUpdate = $user->can('update', $timeline);
 
         return Page::render('Timeline/Show', [
@@ -114,6 +114,14 @@ class ProjectTimelineController extends Controller
                 'end_date' => $timeline->end_date?->format('Y-m-d'),
                 'project' => $timeline->project ? ['id' => $timeline->project->id, 'name' => $timeline->project->name] : null,
                 'zone' => $timeline->zone ? ['id' => $timeline->zone->id, 'name' => $timeline->zone->name] : null,
+                'currency' => $timeline->project?->currency ?? 'KES',
+                'payment' => $timeline->payment_amount !== null && (float) $timeline->payment_amount > 0 ? [
+                    'amount' => (float) $timeline->payment_amount,
+                    'released_at' => $timeline->payment_released_at?->toIso8601String(),
+                    'released_by' => $timeline->paymentReleasedBy?->name,
+                    'expense_id' => $timeline->payment_expense_id,
+                    'blocker' => $timeline->paymentBlocker(),
+                ] : null,
             ],
             'checkpoints' => $timeline->checkpoints->map(fn ($checkpoint) => [
                 'id' => $checkpoint->id,
@@ -152,7 +160,12 @@ class ProjectTimelineController extends Controller
     {
         $this->authorize('update', $timeline);
 
-        $timeline->update($request->validated());
+        $data = $request->validated();
+        // A released payment is an expense now: its amount stays as it was.
+        if ($timeline->payment_released_at) {
+            unset($data['payment_amount']);
+        }
+        $timeline->update($data);
 
         return redirect()->back()->with('success', 'Timeline event updated successfully');
     }

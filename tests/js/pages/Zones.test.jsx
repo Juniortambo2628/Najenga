@@ -116,4 +116,16 @@ describe('Milestone checkpoints', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Mark Done' }));
         expect(screen.getByRole('radio', { name: 'Pipe' })).toBeInTheDocument();
     });
+
+    it('offers the client the stage payment once every checkpoint is signed off', () => {
+        const ready = { ...timeline, currency: 'KES', payment: { amount: 120000, released_at: null, blocker: null } };
+        const { unmount } = render(<TimelineShow timeline={ready} checkpoints={[]} can={{ update: false, sign_off: true }} />);
+        expect(screen.getByText(/Stage payment: Ksh/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Release Payment' })).toBeInTheDocument();
+        unmount();
+
+        render(<TimelineShow timeline={{ ...ready, payment: { ...ready.payment, blocker: 'Every checkpoint needs signing off first.' } }} checkpoints={[]} can={{ update: true, sign_off: false }} />);
+        expect(screen.getByText('Every checkpoint needs signing off first.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Release Payment' })).toBeNull();
+    });
 });

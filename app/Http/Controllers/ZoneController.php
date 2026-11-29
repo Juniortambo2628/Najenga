@@ -64,6 +64,8 @@ class ZoneController extends Controller
                     'end_date' => $milestone->end_date?->format('Y-m-d'),
                     'checkpoints' => $milestone->checkpoints_count,
                     'checkpoints_signed' => $milestone->checkpoints_signed_count,
+                    'payment_amount' => $milestone->payment_amount !== null ? (float) $milestone->payment_amount : null,
+                    'payment_released' => $milestone->payment_released_at !== null,
                 ]),
             'photos' => $zone->photos()->latest('photo_date')->latest('id')->take(12)->get()
                 ->map(fn ($photo) => ['id' => $photo->id, 'title' => $photo->title, 'thumb_url' => $photo->thumb_url]),
@@ -75,6 +77,9 @@ class ZoneController extends Controller
                     'currency' => $expense->currency,
                     'date' => $expense->expense_date?->format('Y-m-d'),
                 ]),
+            'tasks' => $zone->tasks()->where('status', 'open')
+                ->orderByRaw('CASE WHEN due_on IS NULL THEN 1 ELSE 0 END')->orderBy('due_on')->take(8)->get()
+                ->map(fn ($task) => ['id' => $task->id, 'title' => $task->title, 'due_on' => $task->due_on?->toDateString(), 'priority' => $task->priority]),
             'documents' => $zone->documents()->latest()->take(8)->get(['id', 'title', 'category'])
                 ->map(fn ($doc) => ['id' => $doc->id, 'title' => $doc->title, 'category' => $doc->category]),
             'can' => ['update' => $request->user()->can('update', $zone)],

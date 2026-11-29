@@ -31,6 +31,7 @@ class StoreTimelineRequest extends FormRequest
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'project_id' => 'required|exists:projects,id,deleted_at,NULL',
+            'payment_amount' => 'nullable|numeric|min:0',
             'zone_id' => ['nullable', 'integer', new ZoneInProject($this->input('project_id'))],
             'start_date' => 'required|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',

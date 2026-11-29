@@ -11,6 +11,7 @@ import TextInput from '@/Components/TextInput';
 import TextArea from '@/Components/TextArea';
 import useAction, { visit } from '@/Hooks/useAction';
 import formatDate, { shortDate, yearOf } from '@/Utils/formatDate';
+import { formatCurrency } from '@/Config/currencies';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -162,6 +163,42 @@ function Checkpoint({ checkpoint, can, onComplete, act }) {
     );
 }
 
+/**
+ * The milestone's stage payment: released (and the expense it became), ready
+ * for the client to release, or what it waits on.
+ */
+function StagePayment({ payment, currency, canRelease, onRelease, releasing }) {
+    const released = !!payment.released_at;
+    const ready = !released && !payment.blocker;
+    return (
+        <div className={`mb-4 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center ${released ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-white/10 bg-white/5'}`}>
+            <i aria-hidden="true" className={`fas fa-money-bill-wave ${released ? 'text-emerald-400' : 'text-rose-300'}`} />
+            <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-white">Stage payment: {formatCurrency(payment.amount, currency)}</p>
+                <p className="mt-0.5 text-xs text-white/60">
+                    {released
+                        ? `Released${payment.released_by ? ` by ${payment.released_by}` : ''}, ${shortDate(payment.released_at)}.`
+                        : ready
+                          ? canRelease
+                              ? 'Every checkpoint is signed off: you can release it.'
+                              : 'Every checkpoint is signed off: waiting for the client to release it.'
+                          : payment.blocker}
+                </p>
+            </div>
+            {released && payment.expense_id && (
+                <Link href={route('expenses.show', payment.expense_id)} className="text-sm text-[#DC143C] hover:text-white">
+                    See the expense
+                </Link>
+            )}
+            {ready && canRelease && (
+                <Button type="button" onClick={onRelease} disabled={releasing}>
+                    Release Payment
+                </Button>
+            )}
+        </div>
+    );
+}
+
 /** Add a checkpoint: what must be true, and whether a photo must show it. */
 function AddCheckpoint({ timelineId }) {
     const { data, setData, post, processing, errors, reset } = useForm({ title: '', requires_photo: false });
@@ -218,6 +255,14 @@ export default function Show({ timeline, checkpoints = [], photos = [], can = {}
             confirm: (c) => ({ title: `Reopen "${c.title}"?`, message: c.state === 'signed_off' ? 'Its sign-off is withdrawn too.' : 'It goes back to to do.', confirmLabel: 'Reopen' }),
             key: (c) => c.id,
         }),
+        release: useAction(() => visit('post', route('timelines.release-payment', timeline.id)), {
+            confirm: () => ({
+                title: 'Release the stage payment?',
+                message: `${formatCurrency(timeline.payment?.amount, timeline.currency)} is recorded as an expense of this project${timeline.zone ? ` in ${timeline.zone.name}` : ''}.`,
+                confirmLabel: 'Release payment',
+            }),
+            key: () => 'release',
+        }),
         remove: useAction((c) => visit('delete', route('checkpoints.destroy', c.id)), {
             confirm: 'Remove this checkpoint?',
             key: (c) => c.id,
@@ -256,6 +301,15 @@ export default function Show({ timeline, checkpoints = [], photos = [], can = {}
                     timeline.project_id && { id: 'project', label: 'Open Project', icon: 'fa-folder', href: route('projects.show', timeline.project_id) },
                 ].filter(Boolean)}
             >
+                {timeline.payment && (
+                    <StagePayment
+                        payment={timeline.payment}
+                        currency={timeline.currency}
+                        canRelease={can.sign_off}
+                        onRelease={() => act.release.run()}
+                        releasing={act.release.pending}
+                    />
+                )}
                 {checkpoints.length === 0 ? (
                     <p className="text-sm text-white/50">
                         No checkpoints yet. A checkpoint is what must be true before this milestone counts as done; the project&apos;s client signs each one off.

@@ -175,6 +175,7 @@
     "timeline.edit": "/timeline/{timeline}/edit",
     "timeline.show": "/timeline/{timeline}",
     "timelines.destroy": "/timelines/{timeline}",
+    "timelines.release-payment": "/timelines/{timeline}/release-payment",
     "timelines.store": "/timelines",
     "timelines.update": "/timelines/{timeline}",
     "tour.complete": "/tour/complete",

@@ -56,6 +56,7 @@ export default function ZoneCard({ zone, currency }) {
             <ProgressBar counts={counts} label={zone.name} />
             <div className="mt-auto flex gap-3 text-xs text-white/50">
                 <span title="Milestones done"><i aria-hidden="true" className="fas fa-flag mr-1" />{counts.milestones_done}/{counts.milestones}</span>
+                <span title="Open to-dos"><i aria-hidden="true" className="fas fa-list-check mr-1" />{counts.open_tasks ?? 0}</span>
                 <span title="Expenses"><i aria-hidden="true" className="fas fa-receipt mr-1" />{counts.expenses}</span>
                 <span title="Photos"><i aria-hidden="true" className="fas fa-images mr-1" />{counts.photos}</span>
                 <span title="Documents"><i aria-hidden="true" className="fas fa-file-alt mr-1" />{counts.documents}</span>

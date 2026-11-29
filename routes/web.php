@@ -140,6 +140,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/checkpoints/{checkpoint}/sign-off', [\App\Http\Controllers\CheckpointController::class, 'signOff'])->name('checkpoints.sign-off');
     Route::delete('/checkpoints/{checkpoint}', [\App\Http\Controllers\CheckpointController::class, 'destroy'])->name('checkpoints.destroy');
 
+    // A milestone's stage payment, released by the client (step 1.7)
+    Route::post('/timelines/{timeline}/release-payment', [\App\Http\Controllers\StagePaymentController::class, 'release'])->name('timelines.release-payment');
+
     // Zones: a project's parts (docs/plan-drawings.md, phase 1)
     Route::get('/zones', [\App\Http\Controllers\ZoneController::class, 'index'])->name('zones.index');
     Route::post('/zones', [\App\Http\Controllers\ZoneController::class, 'store'])->name('zones.store');

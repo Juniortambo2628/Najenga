@@ -9,6 +9,7 @@ import InputLabel from '@/Components/InputLabel';
 import InputError from '@/Components/InputError';
 import TextInput from '@/Components/TextInput';
 import SelectInput from '@/Components/SelectInput';
+import ZoneSelect from '@/Components/ZoneSelect';
 import TextArea from '@/Components/TextArea';
 import CommentsSection from '@/Components/CommentsSection';
 import useAction, { visit } from '@/Hooks/useAction';
@@ -48,7 +49,7 @@ const PRIORITY_STYLES = {
 
 const KIND_ICONS = { flight: 'fa-plane-departure', meeting: 'fa-people-group', quote: 'fa-file-signature', invoice: 'fa-file-invoice-dollar', deadline: 'fa-hourglass-half' };
 
-const blankForm = (projectId = '') => ({ project_id: projectId, title: '', notes: '', due_on: '', due_time: '', priority: 'normal', assignee_id: '' });
+const blankForm = (projectId = '') => ({ project_id: projectId, zone_id: '', title: '', notes: '', due_on: '', due_time: '', priority: 'normal', assignee_id: '' });
 
 /** "Today", "Tomorrow", "Yesterday", else the date. */
 function dueLabel(date, today) {
@@ -108,6 +109,7 @@ function TaskRow({ task, today, onToggle, onOpen, onEdit, onDelete, toggling, is
                         </span>
                     )}
                     {task.assignee_name && <span><i aria-hidden="true" className="fas fa-user mr-1.5" />{task.assignee_name}</span>}
+                    {task.zone_name && <span><i aria-hidden="true" className="fas fa-border-all mr-1.5" />{task.zone_name}</span>}
                     {task.project_name && <span><i aria-hidden="true" className="fas fa-project-diagram mr-1.5" />{task.project_name}</span>}
                     {task.comments_count > 0 && <span><i aria-hidden="true" className="fas fa-comment mr-1.5" />{task.comments_count}</span>}
                     {task.source !== 'manual' && <span className="text-xs"><i aria-hidden="true" className="fas fa-wand-magic-sparkles mr-1.5" />Found in an upload</span>}
@@ -172,7 +174,7 @@ function SuggestionRow({ suggestion, today, projects, defaultProjectId, onAccept
     );
 }
 
-export default function TasksIndex({ tasks = [], projects = [], members = {}, suggestions = [], today, openTaskId = null }) {
+export default function TasksIndex({ tasks = [], projects = [], members = {}, zones = [], suggestions = [], today, openTaskId = null }) {
     const [activeProjectId] = useActiveProjectId();
     const { canEdit, visible } = useVisibleActions();
     const [group, setGroup] = useState('open');
@@ -229,6 +231,7 @@ export default function TasksIndex({ tasks = [], projects = [], members = {}, su
             due_time: task.due_time || '',
             priority: task.priority || 'normal',
             assignee_id: task.assignee_id || '',
+            zone_id: task.zone_id || '',
         });
         setViewing(null);
         setEditing(task);
@@ -363,7 +366,7 @@ export default function TasksIndex({ tasks = [], projects = [], members = {}, su
                         {editing === 'new' && (
                             <div>
                                 <InputLabel htmlFor="task-project" value="Project" />
-                                <SelectInput id="task-project" value={form.data.project_id} onChange={(e) => form.setData({ ...form.data, project_id: e.target.value, assignee_id: '' })} aria-invalid={!!form.errors.project_id} aria-describedby={form.errors.project_id ? 'task-project-error' : undefined} className="mt-1 block w-full">
+                                <SelectInput id="task-project" value={form.data.project_id} onChange={(e) => form.setData({ ...form.data, project_id: e.target.value, assignee_id: '', zone_id: '' })} aria-invalid={!!form.errors.project_id} aria-describedby={form.errors.project_id ? 'task-project-error' : undefined} className="mt-1 block w-full">
                                     <option value="">Choose a project</option>
                                     {writable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                                 </SelectInput>
@@ -378,6 +381,14 @@ export default function TasksIndex({ tasks = [], projects = [], members = {}, su
                             </SelectInput>
                             <InputError id="task-assignee-error" message={form.errors.assignee_id} className="mt-1" />
                         </div>
+                        <ZoneSelect
+                            id="task-zone"
+                            zones={zones}
+                            projectId={form.data.project_id}
+                            value={form.data.zone_id}
+                            onChange={(value) => form.setData('zone_id', value)}
+                            error={form.errors.zone_id}
+                        />
                         <div className="grid grid-cols-2 gap-4">
                             <div>
                                 <InputLabel htmlFor="task-due-on" value="Due" />
