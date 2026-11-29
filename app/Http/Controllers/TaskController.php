@@ -7,6 +7,7 @@ use App\Http\Requests\StoreTaskRequest;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskSuggestion;
+use App\Jobs\SyncTaskToGoogle;
 use App\Notifications\TaskAssignedNotification;
 use App\Services\ActivityLogger;
 use App\Services\Mentions;
@@ -74,6 +75,7 @@ class TaskController extends Controller
         ]);
 
         $this->afterSave($task, null, null);
+        SyncTaskToGoogle::forTask($task);
         ActivityLogger::log('task.created', sprintf('Added the to-do "%s"', $task->title), $task);
 
         return $this->respondOrRedirect($request, 'To-do added', response()->json(['task' => $task], 201));
@@ -85,10 +87,12 @@ class TaskController extends Controller
         $this->assertMember($task->project, $request->input('assignee_id'));
 
         $previousAssignee = $task->assignee_id;
+        $previousOwner = $task->calendarOwnerId();
         $previousNotes = $task->notes;
         $task->update($request->safe()->only(['title', 'notes', 'due_on', 'due_time', 'assignee_id', 'priority']));
 
         $this->afterSave($task, $previousAssignee, $previousNotes);
+        SyncTaskToGoogle::forTask($task, $previousOwner);
 
         return $this->respondOrRedirect($request, 'To-do saved', response()->json(['task' => $task]));
     }
@@ -108,6 +112,7 @@ class TaskController extends Controller
         if ($done) {
             ActivityLogger::log('task.completed', sprintf('Ticked off "%s"', $task->title), $task);
         }
+        SyncTaskToGoogle::forTask($task);
 
         return $this->respondOrRedirect($request, $done ? 'Done' : 'Opened again', response()->json(['task' => $task]));
     }
@@ -115,6 +120,7 @@ class TaskController extends Controller
     public function destroy(Request $request, Task $task)
     {
         $this->authorize('delete', $task);
+        SyncTaskToGoogle::removeAll($task);
         $task->delete();
         ActivityLogger::log('task.deleted', sprintf('Deleted the to-do "%s"', $task->title));
 

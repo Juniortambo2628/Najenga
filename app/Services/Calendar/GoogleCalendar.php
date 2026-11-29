@@ -102,8 +102,23 @@ class GoogleCalendar
      */
     public function upsert(GoogleCalendarAccount $account, CalendarEvent $event, ?string $googleId = null): array
     {
+        return $this->upsertBody($account, $this->body($event), $googleId);
+    }
+
+    /**
+     * Put a to-do in their calendar, or update their copy.
+     *
+     * @return array{id: string, etag: ?string}
+     */
+    public function upsertTask(GoogleCalendarAccount $account, \App\Models\Task $task, ?string $googleId = null): array
+    {
+        return $this->upsertBody($account, $this->taskBody($task), $googleId);
+    }
+
+    /** @return array{id: string, etag: ?string} */
+    private function upsertBody(GoogleCalendarAccount $account, array $body, ?string $googleId): array
+    {
         $calendar = rawurlencode($this->ensureCalendar($account));
-        $body = $this->body($event);
 
         if ($googleId) {
             $response = $this->api($account)->put(self::API . "/calendars/{$calendar}/events/" . rawurlencode($googleId), $body);
@@ -186,6 +201,43 @@ class GoogleCalendar
                 'overrides' => array_map(fn ($m) => ['method' => 'popup', 'minutes' => min($m, 40320)], array_slice($event->reminderMinutes(), 0, 5)),
             ],
             'extendedProperties' => ['private' => ['najenga_event_id' => (string) $event->id]],
+        ];
+    }
+
+    /**
+     * A to-do as a Google event: all day on its day, or half an hour at its
+     * time, with a reminder an hour before when it has one.
+     */
+    public function taskBody(\App\Models\Task $task): array
+    {
+        $tz = config('app.display_timezone');
+        $day = $task->due_on->format('Y-m-d');
+
+        if ($task->due_time) {
+            $start = \Carbon\CarbonImmutable::parse($day . ' ' . $task->due_time, $tz);
+            $times = [
+                'start' => ['dateTime' => $start->toRfc3339String(), 'timeZone' => $tz],
+                'end' => ['dateTime' => $start->addMinutes(30)->toRfc3339String(), 'timeZone' => $tz],
+            ];
+            $reminders = ['useDefault' => false, 'overrides' => [['method' => 'popup', 'minutes' => 60]]];
+        } else {
+            $times = ['start' => ['date' => $day], 'end' => ['date' => \Carbon\CarbonImmutable::parse($day)->addDay()->toDateString()]];
+            $reminders = ['useDefault' => false, 'overrides' => []];
+        }
+
+        return [
+            'summary' => 'To-do: ' . $task->title,
+            'description' => trim(implode("\n\n", array_filter([
+                $task->notes ? \App\Services\Mentions::plain($task->notes) : null,
+                $task->project ? 'Project: ' . $task->project->name : null,
+                'Tick it off in ' . config('app.name') . ', or delete it here when it\'s done.',
+                route('tasks.index', ['task' => $task->id]),
+            ]))),
+            ...$times,
+            // Shown as free time: a to-do doesn't block the day.
+            'transparency' => 'transparent',
+            'reminders' => $reminders,
+            'extendedProperties' => ['private' => ['najenga_task_id' => (string) $task->id]],
         ];
     }
 

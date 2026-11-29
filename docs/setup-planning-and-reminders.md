@@ -188,7 +188,8 @@ another address than `APP_URL`.
 1. Settings → Connections now shows **Google Calendar**. Connect, pick your
    Google account, allow access.
 2. In Google Calendar, a calendar called **Najenga** appears, with your
-   upcoming meetings, site visits and flights.
+   upcoming meetings, site visits and flights, and your to-dos that have a
+   day.
 3. Schedule a meeting in Najenga: it appears in Google within a moment (at
    once with `QUEUE_CONNECTION=sync`, as soon as the worker runs it with the
    database queue).
@@ -207,6 +208,14 @@ another address than `APP_URL`.
 - Deleting the event in Google cancels it (if you may change it) or declines
   it for you (if you may not).
 - Declining in Najenga takes the event out of your Google calendar.
+- To-dos with a day go in the calendar of the person they're given to (or
+  whoever added them, when nobody is): all day, or half an hour at their
+  time, shown as free time and named "To-do: …". Ticking one off, deleting
+  it, taking its day away or giving it to someone else takes it out (and
+  puts it in the new person's calendar).
+- Moving or renaming a to-do in Google changes it in Najenga for anyone who
+  may edit it; deleting it there ticks it off for anyone who may tick it off.
+  Anyone else's change is undone at the next sync.
 - Disconnecting (Settings → Google Calendar → Disconnect) removes Najenga's
   access; the "Najenga" calendar stays in your Google account until you
   delete it there.

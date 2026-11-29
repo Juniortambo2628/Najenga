@@ -78,6 +78,7 @@ class TaskSuggestionController extends Controller
             'sourceable_id' => $suggestion->sourceable_id,
         ]);
         ActivityLogger::log('task.created', sprintf('Added the suggested to-do "%s"', $task->title), $task);
+        \App\Jobs\SyncTaskToGoogle::forTask($task);
 
         return $task;
     }

@@ -79,6 +79,18 @@ class Task extends Model
         return $local->utc();
     }
 
+    /** Whose calendar it goes in: the person it's given to, else whoever added it. */
+    public function calendarOwnerId(): ?int
+    {
+        return $this->assignee_id ?? $this->user_id;
+    }
+
+    /** It belongs on a calendar: open, with a day. */
+    public function onCalendar(): bool
+    {
+        return ! $this->isDone() && $this->due_on !== null;
+    }
+
     /** To-dos on the projects the user can see. */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {

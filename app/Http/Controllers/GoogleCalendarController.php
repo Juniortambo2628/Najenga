@@ -68,6 +68,14 @@ class GoogleCalendarController extends Controller
             ->pluck('id')
             ->each(fn ($id) => SyncEventToGoogle::dispatch($user->id, $id));
 
+        // And their open to-dos with a day: given to them, or added by them for nobody.
+        \App\Models\Task::open()->visibleTo($user)
+            ->whereNotNull('due_on')
+            ->where('due_on', '>=', now(config('app.display_timezone'))->subDays(7)->toDateString())
+            ->where(fn ($q) => $q->where('assignee_id', $user->id)->orWhere(fn ($q) => $q->whereNull('assignee_id')->where('user_id', $user->id)))
+            ->pluck('id')
+            ->each(fn ($id) => \App\Jobs\SyncTaskToGoogle::dispatch($user->id, $id));
+
         return redirect()->route('settings', ['section' => 'google'])->with('success', 'Google Calendar connected: your meetings and flights will appear in a calendar called "' . config('app.name') . '".');
     }
 
@@ -81,6 +89,7 @@ class GoogleCalendarController extends Controller
                 report($e);
             }
             \App\Models\GoogleEventLink::where('user_id', $request->user()->id)->delete();
+            \App\Models\GoogleTaskLink::where('user_id', $request->user()->id)->delete();
             $account->delete();
         }
 

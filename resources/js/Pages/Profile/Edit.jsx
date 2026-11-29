@@ -259,7 +259,7 @@ function GoogleCalendarSection({ google }) {
     const connectGoogle = () => window.location.assign(route('settings.google.connect'));
 
     return (
-        <SettingsCard icon="fa-calendar-days" title="Google Calendar" description="Your meetings, site visits and flights in a calendar called Najenga in your Google account, kept up to date. Move or rename one there and it changes here too.">
+        <SettingsCard icon="fa-calendar-days" title="Google Calendar" description="Your meetings, site visits, flights and to-dos with a day in a calendar called Najenga in your Google account, kept up to date. Move or rename one there and it changes here too; delete a to-do there to tick it off.">
             {account ? (
                 <div className="space-y-4">
                     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
