@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Migrations\ForeignKeys;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -14,9 +15,12 @@ return new class extends Migration
     {
         Schema::create('tasks', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('project_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
-            $table->foreignId('assignee_id')->nullable()->constrained('users')->nullOnDelete();
+            ForeignKeys::column($table, 'project_id', 'projects');
+            ForeignKeys::constrain($table, 'project_id', 'projects', 'cascade');
+            ForeignKeys::column($table, 'user_id', 'users')->nullable();
+            ForeignKeys::constrain($table, 'user_id', 'users', 'null');
+            ForeignKeys::column($table, 'assignee_id', 'users')->nullable();
+            ForeignKeys::constrain($table, 'assignee_id', 'users', 'null');
             $table->string('title', 191);
             $table->text('notes')->nullable();
             $table->date('due_on')->nullable();
@@ -24,7 +28,8 @@ return new class extends Migration
             $table->string('priority', 10)->default('normal');
             $table->string('status', 10)->default('open');
             $table->timestamp('completed_at')->nullable();
-            $table->foreignId('completed_by')->nullable()->constrained('users')->nullOnDelete();
+            ForeignKeys::column($table, 'completed_by', 'users')->nullable();
+            ForeignKeys::constrain($table, 'completed_by', 'users', 'null');
             // Where a suggested to-do came from: a document, a receipt, a flight.
             $table->string('source', 20)->default('manual');
             $table->nullableMorphs('sourceable');
@@ -36,8 +41,10 @@ return new class extends Migration
 
         Schema::create('task_suggestions', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('project_id')->nullable()->constrained()->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            ForeignKeys::column($table, 'project_id', 'projects')->nullable();
+            ForeignKeys::constrain($table, 'project_id', 'projects', 'cascade');
+            ForeignKeys::column($table, 'user_id', 'users');
+            ForeignKeys::constrain($table, 'user_id', 'users', 'cascade');
             $table->string('kind', 20);
             $table->string('title', 191);
             $table->text('notes')->nullable();
@@ -51,7 +58,8 @@ return new class extends Migration
             // The same thing found twice (an upload read again) is one suggestion.
             $table->string('fingerprint', 64);
             $table->string('status', 10)->default('pending');
-            $table->foreignId('task_id')->nullable()->constrained()->nullOnDelete();
+            ForeignKeys::column($table, 'task_id', 'tasks')->nullable();
+            ForeignKeys::constrain($table, 'task_id', 'tasks', 'null');
             $table->timestamps();
 
             $table->unique(['user_id', 'fingerprint']);

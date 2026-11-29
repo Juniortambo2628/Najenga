@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Migrations\ForeignKeys;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -15,7 +16,8 @@ return new class extends Migration
     {
         Schema::create('google_calendar_accounts', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
+            ForeignKeys::column($table, 'user_id', 'users')->unique();
+            ForeignKeys::constrain($table, 'user_id', 'users', 'cascade');
             $table->string('google_email', 191)->nullable();
             $table->text('access_token');
             $table->text('refresh_token')->nullable();
@@ -29,8 +31,10 @@ return new class extends Migration
 
         Schema::create('google_event_links', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('event_id')->constrained('events')->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            ForeignKeys::column($table, 'event_id', 'events');
+            ForeignKeys::constrain($table, 'event_id', 'events', 'cascade');
+            ForeignKeys::column($table, 'user_id', 'users');
+            ForeignKeys::constrain($table, 'user_id', 'users', 'cascade');
             $table->string('google_event_id', 191);
             $table->string('etag', 191)->nullable();
             $table->timestamps();
