@@ -58,9 +58,9 @@ function SettingsCard({ icon, title, description, tone = 'default', children }) 
 }
 
 /** An on/off row: label and help on the left, a switch on the right. */
-function SwitchRow({ id, label, help, checked, onChange, icon }) {
+function SwitchRow({ id, label, help, checked, onChange, icon, disabled = false }) {
     return (
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/5 p-4">
+        <div className={`flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/5 p-4 ${disabled ? 'opacity-60' : ''}`}>
             <div className="flex items-center gap-4">
                 {icon && (
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 text-gray-300">
@@ -72,11 +72,11 @@ function SwitchRow({ id, label, help, checked, onChange, icon }) {
                     <p className="text-xs text-gray-400">{help}</p>
                 </div>
             </div>
-            <span className="relative inline-flex shrink-0 cursor-pointer items-center">
-                <input id={id} type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+            <span className={`relative inline-flex shrink-0 items-center ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                <input id={id} type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
                 <span
                     aria-hidden="true"
-                    onClick={() => onChange(!checked)}
+                    onClick={() => !disabled && onChange(!checked)}
                     className="h-6 w-11 rounded-full bg-white/10 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-[#DC143C] peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-rose-400"
                 />
             </span>
@@ -174,7 +174,7 @@ function WhatsAppSection({ whatsapp }) {
 }
 
 /** Default currency and which notifications to get; each change saves at once. */
-function PreferencesSection({ preferences }) {
+function PreferencesSection({ preferences, whatsappVerified = false }) {
     const [prefs, setPrefs] = useState(preferences);
     const save = useAction((changes) => visit('patch', route('settings.preferences'), changes), {
         key: () => 'preferences',
@@ -233,6 +233,15 @@ function PreferencesSection({ preferences }) {
                         help="Before your meetings, site visits and flights, and an hour before a to-do that's due at a time."
                         checked={!!prefs.email_reminders}
                         onChange={(value) => change('email_reminders', value)}
+                    />
+                    <SwitchRow
+                        id="pref-whatsapp-reminders"
+                        icon="fa-comment-dots"
+                        label="Reminders on WhatsApp too"
+                        help={whatsappVerified ? 'The same reminders, as a WhatsApp message to your verified number.' : 'Verify your number under Connections → WhatsApp first.'}
+                        checked={whatsappVerified && !!prefs.whatsapp_reminders}
+                        disabled={!whatsappVerified}
+                        onChange={(value) => change('whatsapp_reminders', value)}
                     />
                     <SwitchRow
                         id="pref-daily-digest"
@@ -470,7 +479,7 @@ export default function Edit({ mustVerifyEmail, status, whatsapp = {}, twoFactor
 
                     {active === 'google' && <GoogleCalendarSection google={google} />}
 
-                    {active === 'preferences' && <PreferencesSection preferences={preferences} />}
+                    {active === 'preferences' && <PreferencesSection preferences={preferences} whatsappVerified={Boolean(whatsapp.verified || whatsapp.verified_at)} />}
 
                     {active === 'projects' && <ProjectsSection projects={projects} />}
 

@@ -6,7 +6,7 @@ to-dos found in uploads, and two-way Google Calendar sync.
 
 Part 1 is the server (needed for everything). Part 2 is Google Calendar
 (optional: without it, everything else works and the Google option stays
-hidden).
+hidden). Part 3 is WhatsApp reminders (optional).
 
 ---
 
@@ -221,3 +221,66 @@ another address than `APP_URL`.
   delete it there.
 - Tokens are stored encrypted with `APP_KEY`. If `APP_KEY` ever changes,
   everyone has to connect again.
+
+---
+
+## Part 3 — WhatsApp reminders
+
+People who verified their WhatsApp number (Settings → Connections →
+WhatsApp) get their reminders on WhatsApp as well as by email. Each person
+can turn this off under Settings → Currency & notifications → "Reminders on
+WhatsApp too". It uses the WhatsApp Business account the app already has
+(`META_WHATSAPP_ACCESS_TOKEN`, `META_WHATSAPP_PHONE_NUMBER_ID`).
+
+### Why a template is needed
+
+WhatsApp only delivers a business's ordinary message within 24 hours of the
+person's last message to the business. Outside that window, it only delivers
+a **message template** that Meta has approved. So Najenga:
+
+- sends an ordinary message when the person wrote to the Najenga number in
+  the last 24 hours (for example, they sent a receipt);
+- otherwise sends the approved reminder template, if one is set;
+- otherwise sends nothing on WhatsApp (the email still goes).
+
+Without a template, WhatsApp reminders reach only people who wrote in the
+last day. Set one up so they reach everyone.
+
+### 3.1 Create the template
+
+In Meta Business Suite → WhatsApp Manager → Message templates → Create
+template:
+
+1. Category: **Utility**. Name: `najenga_reminder`. Language: English
+   (`en`).
+2. Body, with exactly two variables:
+
+   ```
+   Reminder from Najenga: {{1}}. {{2}}. Open Najenga for the details.
+   ```
+
+3. Sample values, so Meta can review it: `{{1}}` = `Flight KQ 610 NBO → MBA`,
+   `{{2}}` = `Tomorrow, Friday 31 July 2026, 18:00–19:05 (EAT) at JKIA`.
+4. Submit. Approval usually takes minutes to a day. Each template message
+   is billed by Meta as a utility conversation.
+
+### 3.2 Tell Najenga
+
+Add to the `PROD_ENV` secret and redeploy:
+
+```
+META_WHATSAPP_REMINDER_TEMPLATE=najenga_reminder
+META_WHATSAPP_TEMPLATE_LANGUAGE=en
+```
+
+`META_WHATSAPP_TEMPLATE_LANGUAGE` must match the template's language code
+exactly (`en`, or `en_US` if you chose English (US)).
+
+### 3.3 Check it
+
+1. Verify your number under Settings → Connections → WhatsApp.
+2. Add a to-do for yourself due today, about an hour and five minutes from
+   now, with a time.
+3. About an hour before it's due, a WhatsApp message arrives with the
+   reminder. Sent and failed messages show on the WhatsApp page (`/whatsapp`)
+   and in the server log.

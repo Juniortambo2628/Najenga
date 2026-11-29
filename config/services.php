@@ -47,6 +47,11 @@ return [
         'whatsapp_verify_token' => env('META_WHATSAPP_VERIFY_TOKEN'),
         'admin_wa_id' => env('NAJENGA_ADMIN_WA_ID'),
         'test_mode' => filter_var(env('NAJENGA_WHATSAPP_TEST_MODE', true), FILTER_VALIDATE_BOOLEAN),
+        // The approved template reminders go out as, outside the 24-hour
+        // window (docs/setup-planning-and-reminders.md, part 3). Its body
+        // takes {{1}} what it is and {{2}} when (and where).
+        'whatsapp_reminder_template' => env('META_WHATSAPP_REMINDER_TEMPLATE'),
+        'whatsapp_template_language' => env('META_WHATSAPP_TEMPLATE_LANGUAGE', 'en'),
     ],
 
 
