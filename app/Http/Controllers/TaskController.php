@@ -30,7 +30,7 @@ class TaskController extends Controller
         $projects = $this->getClientProjects();
 
         $tasks = Task::visibleTo($user)
-            ->with(['assignee:id,first_name,last_name', 'creator:id,first_name,last_name', 'completer:id,first_name,last_name', 'project:id,name,client_id'])
+            ->with(['assignee:id,first_name,last_name', 'creator:id,first_name,last_name', 'completer:id,first_name,last_name', 'project:id,name,client_id', 'zone:id,name'])
             ->withCount('comments')
             // Open first, soonest due first, undated after dated.
             ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")
@@ -54,6 +54,7 @@ class TaskController extends Controller
             'tasks' => $tasks,
             'projects' => $projects,
             'members' => $members,
+            'zones' => $this->getEditableZones(),
             'suggestions' => $suggestions,
             'today' => now(config('app.display_timezone'))->toDateString(),
             'openTaskId' => $request->integer('task') ?: null,
@@ -67,7 +68,7 @@ class TaskController extends Controller
         $this->assertMember($project, $request->input('assignee_id'));
 
         $task = Task::create([
-            ...$request->safe()->only(['title', 'notes', 'due_on', 'due_time', 'assignee_id']),
+            ...$request->safe()->only(['title', 'notes', 'due_on', 'due_time', 'assignee_id', 'zone_id']),
             'priority' => $request->input('priority', 'normal'),
             'status' => 'open',
             'project_id' => $project->id,
@@ -89,7 +90,7 @@ class TaskController extends Controller
         $previousAssignee = $task->assignee_id;
         $previousOwner = $task->calendarOwnerId();
         $previousNotes = $task->notes;
-        $task->update($request->safe()->only(['title', 'notes', 'due_on', 'due_time', 'assignee_id', 'priority']));
+        $task->update($request->safe()->only(['title', 'notes', 'due_on', 'due_time', 'assignee_id', 'priority', 'zone_id']));
 
         $this->afterSave($task, $previousAssignee, $previousNotes);
         SyncTaskToGoogle::forTask($task, $previousOwner);
@@ -152,7 +153,8 @@ class TaskController extends Controller
     private function present(Task $task, $user): array
     {
         return [
-            ...$task->only(['id', 'project_id', 'title', 'notes', 'due_time', 'priority', 'status', 'source', 'assignee_id', 'user_id', 'comments_count']),
+            ...$task->only(['id', 'project_id', 'title', 'notes', 'due_time', 'priority', 'status', 'source', 'assignee_id', 'user_id', 'comments_count', 'zone_id']),
+            'zone_name' => $task->zone?->name,
             'due_on' => $task->due_on?->toDateString(),
             'due_time' => $task->due_time ? substr($task->due_time, 0, 5) : null,
             'completed_at' => $task->completed_at?->toIso8601String(),

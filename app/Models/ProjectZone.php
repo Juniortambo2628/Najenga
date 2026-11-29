@@ -52,6 +52,11 @@ class ProjectZone extends Model
         return $this->hasMany(Document::class, 'zone_id');
     }
 
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class, 'zone_id');
+    }
+
     /** The checkpoints of the zone's milestones. */
     public function checkpoints(): HasManyThrough
     {
@@ -70,6 +75,7 @@ class ProjectZone extends Model
                 'expenses',
                 'photos',
                 'documents',
+                'tasks as open_tasks_count' => fn ($q) => $q->where('status', 'open'),
             ])
             ->withSum('expenses as spent', 'amount');
     }
@@ -93,6 +99,7 @@ class ProjectZone extends Model
                 'expenses' => (int) $this->expenses_count,
                 'photos' => (int) $this->photos_count,
                 'documents' => (int) $this->documents_count,
+                'open_tasks' => (int) $this->open_tasks_count,
             ],
         ];
     }

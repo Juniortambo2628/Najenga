@@ -31,7 +31,7 @@ function Section({ title, icon, href, linkLabel, children }) {
 }
 
 /** One zone: its milestones and how far each is, then its latest photos, expenses and documents. */
-export default function ZoneShow({ zone, milestones = [], photos = [], expenses = [], documents = [], can = {} }) {
+export default function ZoneShow({ zone, milestones = [], tasks = [], photos = [], expenses = [], documents = [], can = {} }) {
     const [editing, setEditing] = useState(false);
     const currency = zone.project.currency;
     const { percent, over } = budgetUse(zone);
@@ -98,9 +98,27 @@ export default function ZoneShow({ zone, milestones = [], photos = [], expenses 
                                                 <span className="text-xs text-white/45">
                                                     {[shortDate(m.start_date), m.end_date && shortDate(m.end_date)].filter(Boolean).join(' – ')}
                                                     {m.checkpoints > 0 && ` · ${m.checkpoints_signed} of ${m.checkpoints} checkpoints signed off`}
+                                                    {m.payment_amount > 0 && ` · ${formatCurrency(m.payment_amount, currency)} ${m.payment_released ? 'released' : 'stage payment'}`}
                                                 </span>
                                             </span>
                                             {m.status && <StatusBadge status={m.status} />}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Section>
+
+                    <Section title="Open to-dos" icon="fa-list-check" href={route('tasks.index')} linkLabel="All to-dos">
+                        {tasks.length === 0 ? (
+                            <p className="text-sm text-white/50">No open to-dos in this zone.</p>
+                        ) : (
+                            <ul className="space-y-2">
+                                {tasks.map((task) => (
+                                    <li key={task.id}>
+                                        <Link href={route('tasks.index', { task: task.id })} className="flex items-center gap-3 rounded-xl bg-white/5 p-3 transition hover:bg-white/10">
+                                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-white">{task.title}</span>
+                                            {task.due_on && <span className="shrink-0 text-xs text-white/45">{shortDate(task.due_on)}</span>}
                                         </Link>
                                     </li>
                                 ))}

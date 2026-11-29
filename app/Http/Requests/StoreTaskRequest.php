@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Task;
+use App\Rules\ZoneInProject;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -24,6 +25,7 @@ class StoreTaskRequest extends FormRequest
             'due_time' => ['nullable', 'date_format:H:i'],
             'priority' => ['sometimes', Rule::in(Task::PRIORITIES)],
             'assignee_id' => ['nullable', 'integer', 'exists:users,id'],
+            'zone_id' => ['nullable', 'integer', new ZoneInProject($this->isMethod('post') ? $this->input('project_id') : $this->route('task')?->project_id)],
         ];
     }
 

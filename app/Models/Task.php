@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\InZone;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,12 +17,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 class Task extends Model
 {
-    use HasFactory;
+    use HasFactory, InZone;
 
     public const PRIORITIES = ['low', 'normal', 'high'];
 
     protected $fillable = [
-        'project_id', 'user_id', 'assignee_id', 'title', 'notes', 'due_on', 'due_time',
+        'project_id', 'zone_id', 'user_id', 'assignee_id', 'title', 'notes', 'due_on', 'due_time',
         'priority', 'status', 'completed_at', 'completed_by', 'source', 'sourceable_type', 'sourceable_id',
     ];
 
