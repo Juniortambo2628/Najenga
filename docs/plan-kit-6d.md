@@ -50,7 +50,7 @@ Fix these in the kit, then finish the step that waits on them.
 
 | Kit piece | Gap | Najenga until then |
 |---|---|---|
-| `@okjt/ui` `Modal` | Widths stop at `5xl` (the receipt and photo preview is `7xl`); its own close button can't be turned off, so a dialog with its own header gets two; no title, tabs or footer | Keeps its own `Modal` |
+| `@okjt/ui` `Modal` | ~~Widths stop at `5xl`; close button can't be turned off; no title, tabs or footer~~ Fixed: widths, close and title/footer in kit 0.5, tabs and a footer per tab in kit 0.11 | `Modal` draws its chrome on the kit's dialog (kit 0.6); the user and expense dialogs could move to the kit's `tabs` (a look change, so its own PR with screenshots) |
 | `@okjt/ui` `ContextMenu` | ~~Doesn't return focus to whatever opened it~~ Fixed in kit 0.5 | Adapter's own focus return removed |
 | `@okjt/dashboard` `AdminInput`, `AdminSelect`, `AdminTextarea` | No background of their own, so `@tailwindcss/forms` makes them white on a dark dashboard; no `ref` (forms focus fields); label and error built in, where Najenga's forms place them separately | Keeps `TextInput`, `SelectInput`, `TextArea` |
 | `@okjt/dashboard` `useUnsavedChangesGuard` | ~~Only catches link clicks; no chip~~ Fixed in kit 0.5 (`confirmLeave`, `useHasUnsavedChanges`) | On the kit's guard |
@@ -72,3 +72,34 @@ dialogs, kit 0.7 for the bell and the tour. Still Najenga's own:
 `useVisibleActions` / `useRole`, and what was always Najenga's (receipts,
 OCR, the expense sheet, the annotator, comments, `DetailPage`, `FilePreview`,
 `StatusBadge`).
+
+## Kit 0.11
+
+Versions only; nothing on screen changes. `@okjt/dashboard` 0.11, `@okjt/ui`
+0.6, `okjt/laravel-kit` 0.11 (`@okjt/site` stays 0.3).
+
+- laravel-kit 0.10 changed where emailed reset links point when an app has
+  its own `password.reset` route (Najenga does): Laravel's own link to it.
+  `config/okjt.php` sets `password_reset.link_to_app => true`, so the link
+  stays `{FRONTEND_URL}/reset-password/{token}?email=…` as before.
+- New in the kit, not used here yet: `Modal` `tabs` / `footer` per tab /
+  `fixedHeight` / `sheet`; `shell.tabBar`; `shell.pageSkeleton`;
+  `undoable` / `useUndoableRemoval`; `StepFlow`; `formatNumber` /
+  `formatDateTime` / `statusLabel`. Each would change how something looks
+  or behaves, so each is its own PR.
+
+## Kit 0.12 to 0.23
+
+Versions only; nothing on screen changes. `@okjt/dashboard` 0.21, `@okjt/ui`
+0.8, `@okjt/site` 0.5, `okjt/laravel-kit` 0.23 (builds on the kit 0.11 step
+above).
+
+- Everything new in these releases is opt-in, and Najenga uses none of it
+  yet: switches, the client error log, the media library, site settings,
+  page copy and photos, FAQs, the contact form, privacy (erasure requests,
+  retention), M-Pesa prompts and the pasted-message parser. Najenga
+  publishes none of the kit's migrations, so no tables are added, and it
+  declares no `mpesa` switch, so the kit schedules no M-Pesa job.
+- Candidates for their own PRs: `Receipts/PaymentMessages` beside the kit's
+  `MessageParser` (Najenga's reads OCR text, several readings of one photo;
+  the kit's reads pasted text), and the kit's media library beside Spatie's.
