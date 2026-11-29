@@ -35,6 +35,13 @@ return [
         ],
     ],
 
+    // Claude reads floor plans into rooms (docs/plan-drawings.md, phase 2).
+    // Without a key, rooms are drawn by hand.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
+    ],
+
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
     ],

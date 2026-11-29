@@ -182,6 +182,14 @@ class Project extends Model implements Workspace
     }
 
     /**
+     * The project's floor plans, in the order they are shown.
+     */
+    public function floorPlans(): HasMany
+    {
+        return $this->hasMany(FloorPlan::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
      * The project's parts (Kitchen, Garden), in the order they are shown.
      */
     public function zones(): HasMany

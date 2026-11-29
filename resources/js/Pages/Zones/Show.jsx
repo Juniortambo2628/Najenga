@@ -5,6 +5,7 @@ import DetailPage, { DetailText } from '@/Components/DetailPage';
 import StatusBadge from '@/Components/StatusBadge';
 import ZoneFormModal from '@/Components/ZoneFormModal';
 import { ProgressBar, progressLabel } from '@/Components/ZoneCard';
+import PlanMap from '@/Components/PlanMap';
 import { budgetUse } from '@/Components/BudgetBar';
 import useAction, { visit } from '@/Hooks/useAction';
 import { formatCurrency, formatCurrencyCompact } from '@/Config/currencies';
@@ -31,7 +32,7 @@ function Section({ title, icon, href, linkLabel, children }) {
 }
 
 /** One zone: its milestones and how far each is, then its latest photos, expenses and documents. */
-export default function ZoneShow({ zone, milestones = [], tasks = [], photos = [], expenses = [], documents = [], can = {} }) {
+export default function ZoneShow({ zone, plan = null, planZones = [], milestones = [], tasks = [], photos = [], expenses = [], documents = [], can = {} }) {
     const [editing, setEditing] = useState(false);
     const currency = zone.project.currency;
     const { percent, over } = budgetUse(zone);
@@ -84,6 +85,12 @@ export default function ZoneShow({ zone, milestones = [], tasks = [], photos = [
             >
                 <div className="space-y-8">
                     <ProgressBar counts={counts} label={zone.name} />
+
+                    {plan && (
+                        <Section title="On the plan" icon="fa-map" href={route('floor-plans.show', plan.id)} linkLabel="Open plan">
+                            <PlanMap plan={plan} zones={planZones} highlightZoneId={zone.id} className="max-w-xl" />
+                        </Section>
+                    )}
 
                     <Section title="Milestones" icon="fa-flag" href={route('timeline')} linkLabel="Timeline">
                         {milestones.length === 0 ? (
