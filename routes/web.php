@@ -168,6 +168,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Receipts
     Route::get('/receipt-verification', [\App\Http\Controllers\ReceiptController::class, 'verification'])->name('receipt.verification');
     Route::get('/receipts', [\App\Http\Controllers\ReceiptController::class, 'index'])->name('receipts.index');
+    Route::get('/receipts/review', [\App\Http\Controllers\ReceiptController::class, 'review'])->name('receipts.review');
     Route::get('/receipts/match', [\App\Http\Controllers\ReceiptController::class, 'match'])->name('receipts.match');
     Route::get('/receipts/{receipt}', [\App\Http\Controllers\ReceiptController::class, 'show'])->name('receipts.show');
     Route::get('/receipts/{receipt}/edit', [\App\Http\Controllers\ReceiptController::class, 'edit'])->name('receipts.edit');

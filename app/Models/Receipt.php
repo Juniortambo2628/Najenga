@@ -35,6 +35,9 @@ class Receipt extends Model
         'receipt_id_confidence',
         'needs_verification',
         'verification_status',
+        'rejection_reason',
+        'reviewed_by',
+        'reviewed_at',
     ];
 
     protected function casts(): array
@@ -44,6 +47,8 @@ class Receipt extends Model
             'ocr_confidence' => 'decimal:2',
             'extracted_amount' => 'decimal:2',
             'extracted_date' => 'date',
+            'needs_verification' => 'boolean',
+            'reviewed_at' => 'datetime',
         ];
     }
 
@@ -56,7 +61,13 @@ class Receipt extends Model
     /** OCR bookkeeping alone isn't a change worth a version. */
     public function revisionIgnored(): array
     {
-        return ['processed_at'];
+        return ['processed_at', 'reviewed_at'];
+    }
+
+    /** Who verified or rejected it (null when it verified itself). */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     /**
