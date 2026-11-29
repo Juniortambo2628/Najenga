@@ -34,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\Annotation::class, \App\Policies\AnnotationPolicy::class);
         Gate::policy(\App\Models\ProjectTimeline::class, \App\Policies\TimelinePolicy::class);
         Gate::policy(\App\Models\Folder::class, \App\Policies\FolderPolicy::class);
+        Gate::policy(\App\Models\Task::class, \App\Policies\TaskPolicy::class);
+        Gate::policy(\App\Models\CalendarEvent::class, \App\Policies\EventPolicy::class);
 
         // Event auto-discovery is disabled in bootstrap/app.php, so these four
         // lines are the only registration path for LogAuthentication. Discovery

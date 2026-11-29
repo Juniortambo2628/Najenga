@@ -42,6 +42,11 @@ Route::get('/invitations/{invitation}/accept', [\App\Http\Controllers\ProjectInv
     ->middleware('signed')
     ->name('invitations.accept');
 
+// Accept / Decline from an invite email: signed, so it works signed out.
+Route::get('/events/{event}/respond/{user}/{response}', [\App\Http\Controllers\EventController::class, 'respondLink'])
+    ->middleware('signed')
+    ->name('events.respond-link');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     // Projects
     Route::get('/overview', [\App\Http\Controllers\ProjectController::class, 'overview'])->name('overview');
@@ -168,6 +173,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Receipts
     Route::get('/receipt-verification', [\App\Http\Controllers\ReceiptController::class, 'verification'])->name('receipt.verification');
     Route::get('/receipts', [\App\Http\Controllers\ReceiptController::class, 'index'])->name('receipts.index');
+    Route::get('/receipts/review', [\App\Http\Controllers\ReceiptController::class, 'review'])->name('receipts.review');
     Route::get('/receipts/match', [\App\Http\Controllers\ReceiptController::class, 'match'])->name('receipts.match');
     Route::get('/receipts/{receipt}', [\App\Http\Controllers\ReceiptController::class, 'show'])->name('receipts.show');
     Route::get('/receipts/{receipt}/edit', [\App\Http\Controllers\ReceiptController::class, 'edit'])->name('receipts.edit');
@@ -179,6 +185,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/receipts/store', [\App\Http\Controllers\ReceiptController::class, 'store'])->name('receipts.store');
     Route::post('/receipts/store-bulk', [\App\Http\Controllers\ReceiptController::class, 'storeBulk'])->name('receipts.store-bulk');
     Route::post('/receipts/file-document', [\App\Http\Controllers\ReceiptController::class, 'fileDocument'])->name('receipts.file-document');
+
+    // The shared to-do list, and the to-dos found in uploads
+    Route::get('/tasks', [\App\Http\Controllers\TaskController::class, 'index'])->name('tasks.index');
+    Route::post('/tasks', [\App\Http\Controllers\TaskController::class, 'store'])->name('tasks.store');
+    Route::patch('/tasks/{task}', [\App\Http\Controllers\TaskController::class, 'update'])->name('tasks.update');
+    Route::post('/tasks/{task}/toggle', [\App\Http\Controllers\TaskController::class, 'toggle'])->name('tasks.toggle');
+    Route::delete('/tasks/{task}', [\App\Http\Controllers\TaskController::class, 'destroy'])->name('tasks.destroy');
+    Route::post('/task-suggestions/{suggestion}/accept', [\App\Http\Controllers\TaskSuggestionController::class, 'accept'])->name('task-suggestions.accept');
+    Route::post('/task-suggestions/{suggestion}/dismiss', [\App\Http\Controllers\TaskSuggestionController::class, 'dismiss'])->name('task-suggestions.dismiss');
+
+    // The calendar: meetings, site visits, flights, to-dos when due, timeline phases
+    Route::get('/calendar', [\App\Http\Controllers\CalendarController::class, 'index'])->name('calendar.index');
+    Route::post('/events', [\App\Http\Controllers\EventController::class, 'store'])->name('events.store');
+    Route::patch('/events/{event}', [\App\Http\Controllers\EventController::class, 'update'])->name('events.update');
+    Route::delete('/events/{event}', [\App\Http\Controllers\EventController::class, 'destroy'])->name('events.destroy');
+    Route::post('/events/{event}/respond', [\App\Http\Controllers\EventController::class, 'respond'])->name('events.respond');
+    Route::get('/events/{event}/ics', [\App\Http\Controllers\EventController::class, 'ics'])->name('events.ics');
 
     // Other pages
     Route::get('/activity-logs', [\App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity.logs');
@@ -222,6 +245,11 @@ Route::get('/profile/passkeys', [ProfileController::class, 'passkeys'])->name('p
 Route::post('/profile/whatsapp/send-code', [ProfileController::class, 'sendWhatsAppCode'])->middleware('throttle:3,1')->name('profile.whatsapp.send-code');
 Route::post('/profile/whatsapp/verify', [ProfileController::class, 'verifyWhatsAppCode'])->middleware('throttle:6,1')->name('profile.whatsapp.verify');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // Google Calendar, both ways (Settings → Google Calendar).
+    Route::get('/settings/google/connect', [\App\Http\Controllers\GoogleCalendarController::class, 'connect'])->name('settings.google.connect');
+    Route::get('/settings/google/callback', [\App\Http\Controllers\GoogleCalendarController::class, 'callback'])->name('settings.google.callback');
+    Route::delete('/settings/google', [\App\Http\Controllers\GoogleCalendarController::class, 'disconnect'])->name('settings.google.disconnect');
 
     // WhatsApp number linking: verify the number already on the profile
     // above, or link a new one end-to-end (enter number, confirm code).

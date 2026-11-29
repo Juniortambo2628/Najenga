@@ -79,7 +79,7 @@ const documentForm = (doc, projectId) => {
  * file as a document.
  */
 const expandEntry = (entry, result, projectId) => {
-    const shared = { rawText: result.text || '', summary: result.summary || '', kind: result.kind };
+    const shared = { rawText: result.text || '', summary: result.summary || '', kind: result.kind, suggestions: result.suggestions || [] };
 
     if (result.document) {
         return [{
@@ -109,6 +109,44 @@ const expandEntry = (entry, result, projectId) => {
         result: { temp_path: exp.temp_path, extracted: exp },
     }));
 };
+
+const SUGGESTION_ICONS = { flight: 'fa-plane-departure', meeting: 'fa-people-group', quote: 'fa-file-signature', invoice: 'fa-file-invoice-dollar', deadline: 'fa-hourglass-half' };
+
+/** What the file asks of people — a flight, a quotation's last day — to add or let go. */
+function SuggestedToDos({ suggestions, onAdd, onDismiss, isPending }) {
+    return (
+        <div className="p-3 bg-amber-400/10 border border-amber-400/30 rounded-xl">
+            <div className="flex items-center gap-2 text-amber-300 text-sm font-medium">
+                <i aria-hidden="true" className="fas fa-wand-magic-sparkles"></i>
+                <span>Suggested to-dos</span>
+            </div>
+            <p className="text-xs text-gray-400 mt-1">Found in this file. They also wait under To-dos → Suggested.</p>
+            <ul className="mt-2 space-y-2">
+                {suggestions.map((s) => (
+                    <li key={s.id} className="flex items-start gap-3 rounded-lg bg-black/30 p-2.5">
+                        <i aria-hidden="true" className={`fas ${SUGGESTION_ICONS[s.kind] || 'fa-list-check'} text-amber-300 mt-0.5`}></i>
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm text-white">{s.title}</p>
+                            {s.due_on && <p className="text-xs text-gray-400">{shortDate(s.due_on)}{s.due_time ? ` · ${s.due_time.slice(0, 5)}` : ''}</p>}
+                        </div>
+                        {s.settled ? (
+                            <span className="text-xs text-gray-400">{s.settled === 'add' ? 'Added' : 'Dismissed'}</span>
+                        ) : (
+                            <div className="flex gap-1">
+                                <button type="button" onClick={() => onAdd(s)} disabled={isPending(s.id)} className="rounded-lg px-2 py-1 text-xs font-medium text-white bg-white/10 hover:bg-white/20 transition disabled:opacity-50">
+                                    {s.as_event && s.due_on ? 'Add to calendar' : 'Add'}
+                                </button>
+                                <button type="button" onClick={() => onDismiss(s)} disabled={isPending(s.id)} aria-label={`Dismiss "${s.title}"`} className="rounded-lg px-2 py-1 text-xs text-gray-400 hover:text-white hover:bg-white/10 transition disabled:opacity-50">
+                                    <i aria-hidden="true" className="fas fa-times"></i>
+                                </button>
+                            </div>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
 
 export default function ReceiptVerification({ projects = [] }) {
     const [activeProjectId] = useActiveProjectId();
@@ -220,6 +258,7 @@ export default function ReceiptVerification({ projects = [] }) {
 
         const data = new FormData();
         data.append('receipt', entry.file);
+        if (defaultProjectId) data.append('project_id', defaultProjectId);
 
         try {
             const response = await axios.post('/receipts/analyze', data, getAxiosConfig({
@@ -258,6 +297,7 @@ export default function ReceiptVerification({ projects = [] }) {
 
         const data = new FormData();
         pending.forEach((entry) => data.append('receipts[]', entry.file));
+        if (defaultProjectId) data.append('project_id', defaultProjectId);
 
         try {
             const response = await axios.post('/receipts/analyze-bulk', data, getAxiosConfig({
@@ -342,6 +382,20 @@ export default function ReceiptVerification({ projects = [] }) {
         setFormData(form);
         setCurrentTempPath(entry.result.temp_path);
     };
+
+    /** A suggested to-do or meeting found in the file: add it, or let it go. */
+    const settleSuggestion = useAction((suggestion, how) => axios.post(
+        how === 'add' ? route('task-suggestions.accept', suggestion.id) : route('task-suggestions.dismiss', suggestion.id),
+        how === 'add' ? { project_id: suggestion.project_id || formData.project_id || current?.docForm?.project_id || null } : {},
+        getAxiosConfig({ Accept: 'application/json' }),
+    ), {
+        key: (suggestion) => suggestion.id,
+        error: (err) => err.response?.data?.errors?.project_id?.[0] || err.response?.data?.message || "Couldn't do that",
+        onSuccess: (response, suggestion, how) => setQueue((prev) => prev.map((e) => ({
+            ...e,
+            suggestions: (e.suggestions || []).map((s) => (s.id === suggestion.id ? { ...s, settled: how } : s)),
+        }))),
+    });
 
     /** A payment already in this batch: save it anyway. */
     const keepDuplicate = (entry) => {
@@ -592,6 +646,15 @@ export default function ReceiptVerification({ projects = [] }) {
                                     <p className="text-xs text-gray-400" role="status">
                                         <i aria-hidden="true" className="fas fa-receipt mr-1"></i>{queue[currentIndex].summary}
                                     </p>
+                                )}
+
+                                {queue[currentIndex].suggestions?.length > 0 && (
+                                    <SuggestedToDos
+                                        suggestions={queue[currentIndex].suggestions}
+                                        onAdd={(s) => settleSuggestion.run(s, 'add')}
+                                        onDismiss={(s) => settleSuggestion.run(s, 'dismiss')}
+                                        isPending={settleSuggestion.isPending}
+                                    />
                                 )}
 
                                 {rawText && (

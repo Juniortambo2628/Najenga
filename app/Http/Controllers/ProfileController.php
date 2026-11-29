@@ -70,6 +70,10 @@ class ProfileController extends Controller
             ],
             'twoFactor' => $twoFactor,
             'preferences' => $user->allPreferences(),
+            'google' => [
+                'available' => \App\Services\Calendar\GoogleCalendar::configured(),
+                'account' => $user->googleCalendar?->only(['google_email', 'last_synced_at', 'error']),
+            ],
             'section' => $request->query('section'),
         ]);
     }
@@ -99,6 +103,9 @@ class ProfileController extends Controller
             'currency' => ['sometimes', 'string', \Illuminate\Validation\Rule::in(self::CURRENCIES)],
             'activity_notifications' => ['sometimes', 'boolean'],
             'weekly_digest' => ['sometimes', 'boolean'],
+            'email_updates' => ['sometimes', 'boolean'],
+            'email_reminders' => ['sometimes', 'boolean'],
+            'daily_digest' => ['sometimes', 'boolean'],
         ]);
 
         $user = $request->user();

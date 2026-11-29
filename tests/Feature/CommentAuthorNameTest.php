@@ -6,6 +6,7 @@ use App\Models\Comment;
 use App\Models\Document;
 use App\Models\Photo;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,11 +35,16 @@ class CommentAuthorNameTest extends TestCase
         return [
             'photo' => ['photo', Photo::class],
             'document' => ['document', Document::class],
+            'to-do' => ['task', Task::class],
         ];
     }
 
     private function makeResource(string $class)
     {
+        if ($class === Task::class) {
+            return Task::create(['project_id' => $this->project->id, 'user_id' => $this->user->id, 'title' => 'Order cement']);
+        }
+
         return $class::factory()->create(['user_id' => $this->user->id, 'project_id' => $this->project->id]);
     }
 

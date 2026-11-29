@@ -87,6 +87,16 @@ class CommentController extends Controller
             );
         }
 
+        if ($project) {
+            \App\Services\Mentions::notify(
+                $comment->body,
+                $project,
+                Auth::user(),
+                sprintf('a comment on the %s "%s"', $request->commentable_type, $resource->title ?? $resource->name ?? ''),
+                $this->linkTo($resource),
+            );
+        }
+
         return response()->json($this->withAuthorNames($comment->load(Comment::AUTHOR)), 201);
     }
 
@@ -94,9 +104,14 @@ class CommentController extends Controller
     {
         $this->authorize('update', $comment);
 
+        $before = $comment->body;
         $comment->update([
             'body' => $request->body,
         ]);
+
+        $resource = $comment->commentable;
+        $project = $resource instanceof Project ? $resource : $resource?->project;
+        \App\Services\Mentions::notify($comment->body, $project, Auth::user(), 'a comment', $resource ? $this->linkTo($resource) : '/', $before);
 
         return response()->json($this->withAuthorNames($comment->load(Comment::AUTHOR)));
     }
@@ -108,5 +123,17 @@ class CommentController extends Controller
         $comment->delete();
 
         return response()->json(['message' => 'Comment deleted']);
+    }
+
+    /** Where a mention notification sends people: the thing commented on. */
+    private function linkTo(object $resource): string
+    {
+        return match (true) {
+            $resource instanceof Project => route('projects.show', $resource->id, false),
+            $resource instanceof \App\Models\Photo => route('photos.show', $resource->id, false),
+            $resource instanceof \App\Models\Document => route('documents.show', $resource->id, false),
+            $resource instanceof \App\Models\Task => route('tasks.index', ['task' => $resource->id], false),
+            default => '/',
+        };
     }
 }

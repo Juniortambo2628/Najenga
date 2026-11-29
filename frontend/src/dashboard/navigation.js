@@ -21,6 +21,13 @@ export const NAV_SECTIONS = [
     ],
   },
   {
+    title: 'Planning',
+    items: [
+      { key: 'tasks', path: '/tasks', label: 'To-dos', icon: fa('fa-list-check') },
+      { key: 'calendar', path: '/calendar', label: 'Calendar', icon: fa('fa-calendar-days') },
+    ],
+  },
+  {
     title: 'Site records',
     items: [
       { key: 'photos', path: '/photos', label: 'Photos', icon: fa('fa-images') },
