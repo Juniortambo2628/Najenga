@@ -174,4 +174,10 @@ class User extends Authenticatable implements PasskeyUser
     {
         return $this->belongsToMany(Project::class)->withPivot('role')->withTimestamps();
     }
+
+    /** Their Google Calendar connection, when they made one. */
+    public function googleCalendar(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(GoogleCalendarAccount::class);
+    }
 }

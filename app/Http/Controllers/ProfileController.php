@@ -70,6 +70,10 @@ class ProfileController extends Controller
             ],
             'twoFactor' => $twoFactor,
             'preferences' => $user->allPreferences(),
+            'google' => [
+                'available' => \App\Services\Calendar\GoogleCalendar::configured(),
+                'account' => $user->googleCalendar?->only(['google_email', 'last_synced_at', 'error']),
+            ],
             'section' => $request->query('section'),
         ]);
     }

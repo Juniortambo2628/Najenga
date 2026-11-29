@@ -83,8 +83,10 @@ class CalendarController extends Controller
             'projects' => $projects,
             'members' => $members,
             'kinds' => CalendarEvent::KINDS,
-            'google' => method_exists($user, 'googleCalendar') ? $user->googleCalendar?->only(['email', 'last_synced_at', 'error']) : null,
-            'googleAvailable' => (bool) config('services.google.client_id'),
+            'google' => [
+                'available' => \App\Services\Calendar\GoogleCalendar::configured(),
+                'account' => $user->googleCalendar?->only(['google_email', 'last_synced_at', 'error']),
+            ],
         ]);
     }
 

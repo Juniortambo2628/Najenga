@@ -39,3 +39,9 @@ Schedule::command('digest:daily')
     ->timezone(config('app.display_timezone'))
     ->onOneServer()
     ->withoutOverlapping();
+
+// What people changed in their Google "Najenga" calendars, brought back.
+Schedule::command('google-calendar:pull')
+    ->everyTenMinutes()
+    ->onOneServer()
+    ->withoutOverlapping();

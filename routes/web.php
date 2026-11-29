@@ -246,6 +246,11 @@ Route::post('/profile/whatsapp/send-code', [ProfileController::class, 'sendWhats
 Route::post('/profile/whatsapp/verify', [ProfileController::class, 'verifyWhatsAppCode'])->middleware('throttle:6,1')->name('profile.whatsapp.verify');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    // Google Calendar, both ways (Settings → Google Calendar).
+    Route::get('/settings/google/connect', [\App\Http\Controllers\GoogleCalendarController::class, 'connect'])->name('settings.google.connect');
+    Route::get('/settings/google/callback', [\App\Http\Controllers\GoogleCalendarController::class, 'callback'])->name('settings.google.callback');
+    Route::delete('/settings/google', [\App\Http\Controllers\GoogleCalendarController::class, 'disconnect'])->name('settings.google.disconnect');
+
     // WhatsApp number linking: verify the number already on the profile
     // above, or link a new one end-to-end (enter number, confirm code).
     Route::post('/profile/whatsapp/link/send-code', [\App\Http\Controllers\WhatsAppLinkController::class, 'sendCode'])->name('profile.whatsapp.link.send-code');
