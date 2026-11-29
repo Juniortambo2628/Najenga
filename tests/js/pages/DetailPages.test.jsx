@@ -6,6 +6,7 @@ vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Link: ({ href, children, ...rest }) => <a href={href} {...rest}>{children}</a>,
     usePage: () => page,
+    useForm: (initial) => ({ data: initial, setData: vi.fn(), errors: {}, processing: false, post: vi.fn(), reset: vi.fn() }),
     router: { reload: vi.fn(), visit: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn(), on: () => () => {} },
 }));
 vi.mock('@/Layouts/AuthenticatedLayout', () => ({ default: ({ children }) => children }));
@@ -80,7 +81,7 @@ describe('detail pages on the shared layout', () => {
         expect(screen.getByRole('link', { name: 'Edit Document' })).toBeInTheDocument();
     });
 
-    it('milestone and person: cards on top, details in the main panel', () => {
+    it('milestone and person: cards on top; a milestone\'s checkpoints, a person\'s details in the main panel', () => {
         const { unmount } = render(<TimelineShow timeline={{ id: 2, title: 'Foundation', status: 'in_progress', start_date: '2026-10-01', end_date: '2026-10-10', project: { name: 'Kitengela site' } }} can={{ update: true }} />);
         expect(screen.getByText('10 days')).toBeInTheDocument();
         expect(screen.getAllByText('In Progress').length).toBeGreaterThan(0);

@@ -10,6 +10,7 @@ export const NAV_SECTIONS = [
         items: [
             { name: 'Dashboard', href: route('dashboard'), icon: 'fa-tachometer-alt' },
             { name: 'Overview', href: route('overview'), icon: 'fa-compass' },
+            { name: 'Zones', href: route('zones.index'), icon: 'fa-border-all' },
         ],
     },
     {

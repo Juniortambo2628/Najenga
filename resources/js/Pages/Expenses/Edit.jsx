@@ -1,7 +1,7 @@
 import ResourceForm from '@/Components/ResourceForm';
 import { expenseFields } from '@/Config/schemas/expense';
 
-export default function Edit({ expense, projects }) {
+export default function Edit({ expense, projects, zones = [] }) {
     return (
         <ResourceForm
             title={`Edit ${expense.title}`}
@@ -9,7 +9,7 @@ export default function Edit({ expense, projects }) {
                 { label: 'Expenses', href: route('expenses') },
                 { label: expense.title },
             ]}
-            schema={expenseFields(projects)}
+            schema={expenseFields(projects, zones)}
             method="patch"
             action={route('expenses.update', expense.id)}
             cancelHref={route('expenses')}

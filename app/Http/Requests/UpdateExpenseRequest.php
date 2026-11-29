@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Project;
+use App\Rules\ZoneInProject;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateExpenseRequest extends FormRequest
@@ -32,6 +33,7 @@ class UpdateExpenseRequest extends FormRequest
             'amount' => 'sometimes|required|numeric|min:0',
             'category' => 'sometimes|nullable|string',
             'project_id' => 'sometimes|nullable|exists:projects,id,deleted_at,NULL',
+            'zone_id' => ['nullable', 'integer', new ZoneInProject($this->exists('project_id') ? $this->input('project_id') : $this->route('expense')->project_id)],
             'expense_date' => 'sometimes|required|date',
             'description' => 'nullable|string',
             'payment_method' => 'nullable|string',

@@ -2,7 +2,7 @@ import ResourceForm from '@/Components/ResourceForm';
 import { expenseFields } from '@/Config/schemas/expense';
 import useActiveProjectId from '@/Hooks/useActiveProjectId';
 
-export default function Create({ projects }) {
+export default function Create({ projects, zones = [] }) {
     const [activeProjectId] = useActiveProjectId();
     const defaultProjectId = projects?.some((project) => String(project.id) === String(activeProjectId))
         ? activeProjectId
@@ -14,7 +14,7 @@ export default function Create({ projects }) {
                 { label: 'Expenses', href: route('expenses') },
                 { label: 'Create' },
             ]}
-            schema={expenseFields(projects)}
+            schema={expenseFields(projects, zones)}
             method="post"
             action={route('expenses.store')}
             cancelHref={route('expenses')}

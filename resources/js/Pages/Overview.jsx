@@ -5,7 +5,9 @@ import DashboardPage from '@/Components/DashboardPage';
 import SummaryCards from '@/Components/SummaryCards';
 import StatusBadge from '@/Components/StatusBadge';
 import EmptyState from '@/Components/EmptyState';
+import SharedBudgetBar, { budgetUse } from '@/Components/BudgetBar';
 import SharePanel, { RoleBadge } from '@/Components/SharePanel';
+import { ProgressBar } from '@/Components/ZoneCard';
 import useActiveProjectId from '@/Hooks/useActiveProjectId';
 import useRole from '@/Hooks/useRole';
 import useAction, { visit } from '@/Hooks/useAction';
@@ -14,12 +16,7 @@ import { formatCurrency, formatCurrencyCompact } from '@/Config/currencies';
 import { exportToCSV } from '@/Utils/exportToCSV';
 import titleCase from '@/Utils/titleCase';
 
-/** Spent as a share of the budget (0 when there's no budget), and whether it's over. */
-export function budgetUse(project) {
-    if (!project.budget) return { percent: 0, over: false };
-    const percent = Math.round((project.spent / project.budget) * 100);
-    return { percent, over: percent > 100 };
-}
+export { budgetUse };
 
 /** The totals across projects, by currency ("KES 1,200 · USD 300"). */
 export function totalsByCurrency(projects, key, format = formatCurrency) {
@@ -32,27 +29,7 @@ export function totalsByCurrency(projects, key, format = formatCurrency) {
 }
 
 function BudgetBar({ project }) {
-    const { percent, over } = budgetUse(project);
-    return (
-        <div>
-            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
-                <span className="text-white/60">
-                    {formatCurrency(project.spent, project.currency)} of {project.budget ? formatCurrency(project.budget, project.currency) : 'no budget set'}
-                </span>
-                {project.budget > 0 && <span className={over ? 'font-semibold text-rose-300' : 'text-white/50'}>{percent}%</span>}
-            </div>
-            <div
-                role="progressbar"
-                aria-label={`Budget used for ${project.name}`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.min(percent, 100)}
-                className="h-2 overflow-hidden rounded-full bg-white/10"
-            >
-                <div className={`h-full rounded-full ${over ? 'bg-rose-500' : 'bg-gradient-to-r from-[rgb(139,0,0)] to-[rgb(220,20,60)]'}`} style={{ width: `${Math.min(percent, 100)}%` }} />
-            </div>
-        </div>
-    );
+    return <SharedBudgetBar spent={project.spent} budget={project.budget} currency={project.currency} label={project.name} />;
 }
 
 function Section({ icon, title, href, linkLabel, children }) {
@@ -126,6 +103,7 @@ function AllProjects({ projects, onPick }) {
 /** One project: its budget, what's in it lately, and who's on it. */
 function ProjectOverview({ project, onShare }) {
     const { recent } = project;
+    const zones = project.zones ?? [];
     return (
         <div className="grid gap-6 2xl:grid-cols-3">
             <div className="space-y-6 2xl:col-span-2">
@@ -145,6 +123,23 @@ function ProjectOverview({ project, onShare }) {
                             </div>
                         ))}
                     </dl>
+                </Section>
+
+                <Section icon="fa-border-all" title="Zones" href={route('zones.index')} linkLabel={zones.length ? 'All zones' : 'Add zones'}>
+                    {zones.length === 0 ? (
+                        <p className="text-sm text-white/50">No zones yet. Split the project into its parts (Kitchen, Garden) to follow each one.</p>
+                    ) : (
+                        <ul className="space-y-4">
+                            {zones.map((zone) => (
+                                <li key={zone.id}>
+                                    <Link href={route('zones.show', zone.id)} className="mb-2 block truncate text-sm font-medium text-white hover:underline">
+                                        {zone.name}
+                                    </Link>
+                                    <ProgressBar counts={zone.counts} label={zone.name} />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </Section>
 
                 <Section icon="fa-images" title="Latest photos" href={route('photos')} linkLabel="All photos">

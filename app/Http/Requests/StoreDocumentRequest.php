@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Project;
 use App\Rules\FolderInProject;
+use App\Rules\ZoneInProject;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreDocumentRequest extends FormRequest
@@ -34,6 +35,7 @@ class StoreDocumentRequest extends FormRequest
         return [
             'documents.*' => 'required|file|max:51200',
             'project_id' => 'nullable|exists:projects,id,deleted_at,NULL',
+            'zone_id' => ['nullable', 'integer', new ZoneInProject($this->input('project_id'))],
             'folder_id' => ['nullable', 'exists:folders,id', new FolderInProject($this->input('project_id'))],
         ];
     }

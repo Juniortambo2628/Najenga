@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Project;
+use App\Rules\ZoneInProject;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePhotoRequest extends FormRequest
@@ -31,6 +32,7 @@ class UpdatePhotoRequest extends FormRequest
             'title' => 'sometimes|string|max:255',
             'location' => 'nullable|string|max:255',
             'project_id' => 'sometimes|exists:projects,id,deleted_at,NULL',
+            'zone_id' => ['nullable', 'integer', new ZoneInProject($this->input('project_id', $this->route('photo')->project_id))],
             'description' => 'nullable|string',
         ];
     }

@@ -46,6 +46,7 @@ class PhotoController extends Controller
     {
         return Page::render('Photos/Create', [
             'projects' => $this->getEditableProjects(),
+            'zones' => $this->getEditableZones(),
             'uploadLimits' => [
                 'maxFiles' => max(1, min((int) config('photos.upload_batch_size'), (int) ini_get('max_file_uploads') ?: 20)),
                 'maxBytes' => $this->iniBytes('post_max_size'),
@@ -82,6 +83,7 @@ class PhotoController extends Controller
             $photo = Photo::create([
                 'user_id' => $request->user()->id,
                 'project_id' => $projectId,
+                'zone_id' => $request->zone_id ?: null,
                 'title' => pathinfo($name, PATHINFO_FILENAME),
                 'original_name' => $name,
                 'file_path' => '', // mirrored from media after attachment
@@ -190,6 +192,7 @@ class PhotoController extends Controller
         return Page::render('Photos/Edit', [
             'photo' => $photo,
             'projects' => $this->getEditableProjects(),
+            'zones' => $this->getEditableZones(),
         ]);
     }
 

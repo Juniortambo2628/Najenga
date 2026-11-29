@@ -62,6 +62,7 @@ class ProjectController extends Controller
                     'name' => trim("{$member->first_name} {$member->last_name}") ?: $member->email,
                     'role' => $member->pivot->role,
                 ])->values(),
+                'zones' => $project->zones()->withProgress()->get()->map->toSummary()->values(),
                 'recent' => [
                     'expenses' => $project->expenses()->latest('expense_date')->latest('id')->take(5)
                         ->get(['id', 'title', 'amount', 'currency', 'expense_date'])

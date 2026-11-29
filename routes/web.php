@@ -132,6 +132,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/timelines/{timeline}', [\App\Http\Controllers\ProjectTimelineController::class, 'update'])->name('timelines.update');
     Route::delete('/timelines/{timeline}', [\App\Http\Controllers\ProjectTimelineController::class, 'destroy'])->name('timelines.destroy');
 
+    // A milestone's checkpoints (docs/plan-drawings.md, step 1.4)
+    Route::post('/timelines/{timeline}/checkpoints', [\App\Http\Controllers\CheckpointController::class, 'store'])->name('checkpoints.store');
+    Route::patch('/checkpoints/{checkpoint}', [\App\Http\Controllers\CheckpointController::class, 'update'])->name('checkpoints.update');
+    Route::post('/checkpoints/{checkpoint}/complete', [\App\Http\Controllers\CheckpointController::class, 'complete'])->name('checkpoints.complete');
+    Route::post('/checkpoints/{checkpoint}/reopen', [\App\Http\Controllers\CheckpointController::class, 'reopen'])->name('checkpoints.reopen');
+    Route::post('/checkpoints/{checkpoint}/sign-off', [\App\Http\Controllers\CheckpointController::class, 'signOff'])->name('checkpoints.sign-off');
+    Route::delete('/checkpoints/{checkpoint}', [\App\Http\Controllers\CheckpointController::class, 'destroy'])->name('checkpoints.destroy');
+
+    // Zones: a project's parts (docs/plan-drawings.md, phase 1)
+    Route::get('/zones', [\App\Http\Controllers\ZoneController::class, 'index'])->name('zones.index');
+    Route::post('/zones', [\App\Http\Controllers\ZoneController::class, 'store'])->name('zones.store');
+    Route::get('/zones/{zone}', [\App\Http\Controllers\ZoneController::class, 'show'])->name('zones.show');
+    Route::patch('/zones/{zone}', [\App\Http\Controllers\ZoneController::class, 'update'])->name('zones.update');
+    Route::delete('/zones/{zone}', [\App\Http\Controllers\ZoneController::class, 'destroy'])->name('zones.destroy');
+
     // Users (Admin only)
     Route::middleware('admin')->group(function () {
         Route::get('/users', [\App\Http\Controllers\UserController::class, 'index'])->name('users.index');

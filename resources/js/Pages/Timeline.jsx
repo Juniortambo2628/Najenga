@@ -94,6 +94,12 @@ function TimelineItem({ item, onEdit, onDelete, isSelected, onToggle }) {
                     {item.project_name && (
                         <span><i aria-hidden="true" className="fas fa-project-diagram mr-2"></i>{item.project_name}</span>
                     )}
+                    {item.type === 'milestone' && item.zone && (
+                        <span><i aria-hidden="true" className="fas fa-border-all mr-2"></i>{item.zone.name}</span>
+                    )}
+                    {item.type === 'milestone' && item.checkpoints_count > 0 && (
+                        <span><i aria-hidden="true" className="fas fa-clipboard-check mr-2"></i>{item.checkpoints_signed_count} of {item.checkpoints_count} checkpoints signed off</span>
+                    )}
                     {item.type === 'expense' && (
                         <>
                             <span className={`font-mono font-medium ${config.textColor}`}>
