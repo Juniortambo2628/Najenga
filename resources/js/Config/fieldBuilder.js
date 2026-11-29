@@ -17,6 +17,9 @@ class FieldBuilder {
         this._min = null;
         this._max = null;
         this._suffix = null;
+        this._optionsFrom = null;
+        this._resetWith = null;
+        this._hideWhenEmpty = false;
     }
 
     text() { this._type = 'text'; return this; }
@@ -35,6 +38,12 @@ class FieldBuilder {
         }
         return this;
     }
+    /** Options worked out from the form's data, e.g. the chosen project's zones: (data) => [{ value, label }]. */
+    optionsFrom(fn) { this._optionsFrom = fn; return this; }
+    /** Cleared whenever that other field changes (a zone, when the project does). */
+    resetWith(name) { this._resetWith = name; return this; }
+    /** Left out while it has no options to choose from. */
+    hideWhenEmpty(h = true) { this._hideWhenEmpty = h; return this; }
     optionLabel(fn) { this._optionLabel = fn; return this; }
     optionValue(fn) { this._optionValue = fn; return this; }
 
@@ -68,6 +77,9 @@ class FieldBuilder {
             className: this._className,
             hint: this._hint,
             suffix: this._suffix,
+            optionsFrom: this._optionsFrom,
+            resetWith: this._resetWith,
+            hideWhenEmpty: this._hideWhenEmpty,
         };
     }
 }

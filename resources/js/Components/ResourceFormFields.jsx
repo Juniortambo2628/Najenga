@@ -4,10 +4,22 @@ import SelectInput from '@/Components/SelectInput';
 import InputLabel from '@/Components/InputLabel';
 import InputError from '@/Components/InputError';
 
-function renderField(field, data, setData, errors) {
+/** Every field of a schema, out of its groups. */
+function flatten(schema) {
+    return schema.flatMap((entry) => {
+        const item = typeof entry?.toSchema === 'function' ? entry.toSchema() : entry;
+        return item._isGroup ? item.fields : [item];
+    });
+}
+
+function renderField(field, data, setData, errors, dependents = []) {
+    const options = field.optionsFrom ? field.optionsFrom(data) : field.options;
+    if (field.hideWhenEmpty && !(options || []).length) return null;
+
     const value = data[field.name] ?? '';
     const onChange = (e) => {
         setData(field.name, e.target.value);
+        dependents.forEach((name) => setData(name, ''));
     };
     const error = errors[field.name];
     const id = `field-${field.name}`;
@@ -49,7 +61,7 @@ function renderField(field, data, setData, errors) {
                         placeholder={field.placeholder || `Select ${field.label?.toLowerCase() || ''}`}
                         disabled={field.disabled}
                     >
-                        {(field.options || []).map((opt) => {
+                        {(options || []).map((opt) => {
                             const val = field.optionValue ? field.optionValue(opt) : opt.value;
                             const lbl = field.optionLabel ? field.optionLabel(opt) : opt.label;
                             return <option key={val} value={val}>{lbl}</option>;
@@ -88,6 +100,13 @@ function renderField(field, data, setData, errors) {
 }
 
 export default function ResourceFormFields({ schema, data, setData, errors }) {
+    // Fields that are cleared when another one changes, by the field they follow.
+    const dependents = {};
+    flatten(schema).forEach((f) => {
+        if (f.resetWith) (dependents[f.resetWith] ??= []).push(f.name);
+    });
+    const render = (f) => renderField(f, data, setData, errors, dependents[f.name]);
+
     // Schemas mix plain field objects with field() builders; group() converts
     // its own fields, so only top-level builders need it here.
     return schema.map((entry) => {
@@ -97,10 +116,10 @@ export default function ResourceFormFields({ schema, data, setData, errors }) {
             const gridClass = fieldCount === 2 ? 'md:grid-cols-2' : fieldCount === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2';
             return (
                 <div key={item.label} className={`grid grid-cols-1 ${gridClass} gap-6`}>
-                    {item.fields.map((f) => renderField(f, data, setData, errors))}
+                    {item.fields.map(render)}
                 </div>
             );
         }
-        return renderField(item, data, setData, errors);
+        return render(item);
     });
 }

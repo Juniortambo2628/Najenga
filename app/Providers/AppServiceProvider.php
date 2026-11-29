@@ -33,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\Comment::class, \App\Policies\CommentPolicy::class);
         Gate::policy(\App\Models\Annotation::class, \App\Policies\AnnotationPolicy::class);
         Gate::policy(\App\Models\ProjectTimeline::class, \App\Policies\TimelinePolicy::class);
+        Gate::policy(\App\Models\ProjectZone::class, \App\Policies\ZonePolicy::class);
+        Gate::policy(\App\Models\MilestoneCheckpoint::class, \App\Policies\CheckpointPolicy::class);
         Gate::policy(\App\Models\Folder::class, \App\Policies\FolderPolicy::class);
         Gate::policy(\App\Models\Task::class, \App\Policies\TaskPolicy::class);
         Gate::policy(\App\Models\CalendarEvent::class, \App\Policies\EventPolicy::class);

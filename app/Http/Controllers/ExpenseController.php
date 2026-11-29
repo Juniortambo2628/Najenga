@@ -54,6 +54,7 @@ class ExpenseController extends Controller
     {
         return Page::render('Expenses/Create', [
             'projects' => $this->getEditableProjects(),
+            'zones' => $this->getEditableZones(),
         ]);
     }
 
@@ -144,6 +145,10 @@ class ExpenseController extends Controller
             ->filter(fn ($expense) => $request->user()->can('update', $expense))
             ->modelKeys();
 
+        // A zone is one project's: moved out of it, an expense leaves its zone.
+        Expense::whereIn('id', $ids)
+            ->where(fn ($q) => $q->whereNull('project_id')->orWhere('project_id', '!=', $projectId))
+            ->update(['zone_id' => null]);
         $updated = Expense::whereIn('id', $ids)->update(['project_id' => $projectId]);
 
         $projectName = $projectId ? Project::find($projectId)?->name : null;
@@ -219,6 +224,7 @@ class ExpenseController extends Controller
         return Page::render('Expenses/Edit', [
             'expense' => $expense,
             'projects' => $this->getEditableProjects(),
+            'zones' => $this->getEditableZones(),
         ]);
     }
 

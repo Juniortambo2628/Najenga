@@ -3,6 +3,7 @@
 namespace App\Traits;
 
 use App\Models\Project;
+use App\Models\ProjectZone;
 use App\Support\ProjectRole;
 
 trait HasProjectScope
@@ -35,6 +36,19 @@ trait HasProjectScope
     {
         return $this->getClientProjects()
             ->filter(fn (array $project) => ProjectRole::canEdit($project['role']))
+            ->values();
+    }
+
+    /**
+     * The zones of the projects a form may file a record under, for its Zone
+     * field (which lists the chosen project's).
+     */
+    protected function getEditableZones()
+    {
+        return ProjectZone::whereIn('project_id', $this->getEditableProjects()->pluck('id'))
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get(['id', 'project_id', 'name'])
             ->values();
     }
 }

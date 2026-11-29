@@ -1,7 +1,7 @@
 import ResourceForm from '@/Components/ResourceForm';
-import { TIMELINE_FIELDS } from '@/Config/schemas/timeline';
+import { timelineFields } from '@/Config/schemas/timeline';
 
-export default function Edit({ timeline }) {
+export default function Edit({ timeline, projects = [], zones = [] }) {
     return (
         <ResourceForm
             title={`Edit ${timeline.title}`}
@@ -9,7 +9,7 @@ export default function Edit({ timeline }) {
                 { label: 'Timeline', href: route('timeline') },
                 { label: timeline.title },
             ]}
-            schema={TIMELINE_FIELDS}
+            schema={timelineFields(projects, zones, { projectLocked: true })}
             method="patch"
             action={route('timelines.update', timeline.id)}
             cancelHref={route('timeline')}

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\InZone;
 use App\Models\Concerns\RecordsRevisions;
 use App\Models\Concerns\TrashedForThirtyDays;
 use App\Traits\VisibleToProjectMembers;
@@ -15,10 +16,11 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 class Photo extends Model implements HasMedia
 {
-    use HasFactory, InteractsWithMedia, Searchable, VisibleToProjectMembers, RecordsRevisions, TrashedForThirtyDays;
+    use HasFactory, InteractsWithMedia, Searchable, VisibleToProjectMembers, RecordsRevisions, TrashedForThirtyDays, InZone;
 
     protected $fillable = [
         'project_id',
+        'zone_id',
         'user_id',
         'filename',
         'original_name',

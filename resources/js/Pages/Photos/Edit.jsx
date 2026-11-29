@@ -7,13 +7,15 @@ import TextInput from '@/Components/TextInput';
 import InputLabel from '@/Components/InputLabel';
 import InputError from '@/Components/InputError';
 import useUnsavedChangesGuard from '@/Hooks/useUnsavedChangesGuard';
+import ZoneSelect from '@/Components/ZoneSelect';
 
-export default function Edit({ photo, projects }) {
+export default function Edit({ photo, projects, zones = [] }) {
     const { data, setData, patch, processing, errors, isDirty } = useForm({
         title: photo.title || '',
         location: photo.location || '',
         description: photo.description || '',
         project_id: photo.project_id || '',
+        zone_id: photo.zone_id || '',
     });
 
     useUnsavedChangesGuard(isDirty);
@@ -83,7 +85,7 @@ export default function Edit({ photo, projects }) {
                         aria-invalid={!!errors.project_id}
                         aria-describedby={errors.project_id ? 'photos-edit-project-id-error' : undefined}
                         value={data.project_id}
-                        onChange={(e) => setData('project_id', e.target.value)}
+                        onChange={(e) => setData((d) => ({ ...d, project_id: e.target.value, zone_id: '' }))}
                     >
                         <option value="">Select a project</option>
                         {projects.map((project) => (
@@ -94,6 +96,15 @@ export default function Edit({ photo, projects }) {
                     </SelectInput>
                     <InputError id="photos-edit-project-id-error" message={errors.project_id} className="mt-2" />
                 </div>
+
+                <ZoneSelect
+                    id="photos-edit-zone-id"
+                    zones={zones}
+                    projectId={data.project_id}
+                    value={data.zone_id}
+                    onChange={(value) => setData('zone_id', value)}
+                    error={errors.zone_id}
+                />
 
                 <FormActions
                     cancelHref={route('photos')}

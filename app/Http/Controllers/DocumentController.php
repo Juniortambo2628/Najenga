@@ -61,6 +61,7 @@ class DocumentController extends Controller
     {
         return Page::render('Documents/Create', [
             'projects' => $this->getEditableProjects(),
+            'zones' => $this->getEditableZones(),
         ]);
     }
 
@@ -82,6 +83,7 @@ class DocumentController extends Controller
                         'user_id' => $request->user()->id,
                         'project_id' => $projectId,
                         'folder_id' => $request->folder_id ?: null,
+                        'zone_id' => $request->zone_id ?: null,
                         'title' => pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
                         'original_name' => $file->getClientOriginalName(),
                         'file_path' => '',
@@ -144,6 +146,7 @@ class DocumentController extends Controller
         return Page::render('Documents/Edit', [
             'document' => $document,
             'projects' => $this->getEditableProjects(),
+            'zones' => $this->getEditableZones(),
             'folders' => \App\Models\Folder::whereIn('project_id',
                 Project::accessibleBy(auth()->user())->pluck('id')
             )->get(['id', 'name', 'parent_id', 'project_id']),

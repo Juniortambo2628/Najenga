@@ -7,14 +7,16 @@ import TextInput from '@/Components/TextInput';
 import InputLabel from '@/Components/InputLabel';
 import InputError from '@/Components/InputError';
 import useUnsavedChangesGuard from '@/Hooks/useUnsavedChangesGuard';
+import ZoneSelect from '@/Components/ZoneSelect';
 
-export default function Edit({ document: doc, projects, folders }) {
+export default function Edit({ document: doc, projects, zones = [], folders }) {
     const { data, setData, patch, processing, errors, isDirty } = useForm({
         title: doc.title || '',
         description: doc.description || '',
         category: doc.document_type || '',
         document_date: doc.document_date || '',
         folder_id: doc.folder_id || '',
+        zone_id: doc.zone_id || '',
     });
 
     useUnsavedChangesGuard(isDirty);
@@ -118,6 +120,15 @@ export default function Edit({ document: doc, projects, folders }) {
                     </SelectInput>
                     <InputError id="documents-edit-folder-id-error" message={errors.folder_id} className="mt-2" />
                 </div>
+
+                <ZoneSelect
+                    id="documents-edit-zone-id"
+                    zones={zones}
+                    projectId={doc.project_id}
+                    value={data.zone_id}
+                    onChange={(value) => setData('zone_id', value)}
+                    error={errors.zone_id}
+                />
 
                 <FormActions
                     cancelHref={route('documents')}

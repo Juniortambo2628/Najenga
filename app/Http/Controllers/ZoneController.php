@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Page;
+use App\Http\Requests\StoreZoneRequest;
+use App\Http\Requests\UpdateZoneRequest;
+use App\Models\Project;
+use App\Models\ProjectTimeline;
+use App\Models\ProjectZone;
+use App\Traits\HasProjectScope;
+use Illuminate\Http\Request;
+
+/**
+ * A project's zones (Kitchen, Living room, Garden): each one's spending,
+ * milestones and checkpoints (docs/plan-drawings.md, phase 1).
+ */
+class ZoneController extends Controller
+{
+    use HasProjectScope;
+
+    /** Every zone of every project you can see; the page shows the switcher's project. */
+    public function index(Request $request)
+    {
+        $user = $request->user();
+        $projects = Project::accessibleBy($user)->get(['id', 'currency'])->keyBy('id');
+
+        $zones = ProjectZone::whereIn('project_id', $projects->keys())
+            ->withProgress()
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get();
+
+        return Page::render('Zones/Index', [
+            'zones' => $zones->map->toSummary()->values(),
+            'projects' => $this->getClientProjects()->map(fn (array $project) => [
+                ...$project,
+                'currency' => $projects[$project['id']]->currency ?? 'KES',
+            ])->values(),
+        ]);
+    }
+
+    public function show(Request $request, ProjectZone $zone)
+    {
+        $this->authorize('view', $zone);
+
+        $zone->load('project');
+        $summary = ProjectZone::whereKey($zone->id)->withProgress()->first()->toSummary();
+
+        return Page::render('Zones/Show', [
+            'zone' => [
+                ...$summary,
+                'project' => ['id' => $zone->project->id, 'name' => $zone->project->name, 'currency' => $zone->project->currency ?? 'KES'],
+            ],
+            'milestones' => $zone->milestones()
+                ->withCount(['checkpoints', 'checkpoints as checkpoints_signed_count' => fn ($q) => $q->whereNotNull('signed_off_at')])
+                ->orderBy('start_date')
+                ->get()
+                ->map(fn (ProjectTimeline $milestone) => [
+                    'id' => $milestone->id,
+                    'title' => $milestone->title,
+                    'status' => $milestone->status,
+                    'start_date' => $milestone->start_date?->format('Y-m-d'),
+                    'end_date' => $milestone->end_date?->format('Y-m-d'),
+                    'checkpoints' => $milestone->checkpoints_count,
+                    'checkpoints_signed' => $milestone->checkpoints_signed_count,
+                ]),
+            'photos' => $zone->photos()->latest('photo_date')->latest('id')->take(12)->get()
+                ->map(fn ($photo) => ['id' => $photo->id, 'title' => $photo->title, 'thumb_url' => $photo->thumb_url]),
+            'expenses' => $zone->expenses()->latest('expense_date')->latest('id')->take(8)->get()
+                ->map(fn ($expense) => [
+                    'id' => $expense->id,
+                    'title' => $expense->title,
+                    'amount' => (float) $expense->amount,
+                    'currency' => $expense->currency,
+                    'date' => $expense->expense_date?->format('Y-m-d'),
+                ]),
+            'documents' => $zone->documents()->latest()->take(8)->get(['id', 'title', 'category'])
+                ->map(fn ($doc) => ['id' => $doc->id, 'title' => $doc->title, 'category' => $doc->category]),
+            'can' => ['update' => $request->user()->can('update', $zone)],
+        ]);
+    }
+
+    public function store(StoreZoneRequest $request)
+    {
+        $data = $request->validated();
+        $data['position'] = (int) ProjectZone::where('project_id', $data['project_id'])->max('position') + 1;
+
+        ProjectZone::create($data);
+
+        return redirect()->back()->with('success', 'Zone added');
+    }
+
+    public function update(UpdateZoneRequest $request, ProjectZone $zone)
+    {
+        $zone->update($request->validated());
+
+        return redirect()->back()->with('success', 'Zone updated');
+    }
+
+    public function destroy(ProjectZone $zone)
+    {
+        $this->authorize('delete', $zone);
+
+        $zone->delete();
+
+        return redirect()->route('zones.index')->with('success', 'Zone deleted. Its records stay in the project.');
+    }
+}

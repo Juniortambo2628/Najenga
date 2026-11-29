@@ -10,6 +10,7 @@ export const NAV_SECTIONS = [
     items: [
       { key: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: fa('fa-tachometer-alt') },
       { key: 'overview', path: '/overview', label: 'Overview', icon: fa('fa-compass') },
+      { key: 'zones', path: '/zones', label: 'Zones', icon: fa('fa-border-all') },
     ],
   },
   {

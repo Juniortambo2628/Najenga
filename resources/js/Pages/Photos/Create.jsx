@@ -2,6 +2,7 @@ import ResourceFormPage from '@/Components/ResourceFormPage';
 import Button from '@/Components/Button';
 import SelectInput from '@/Components/SelectInput';
 import InputLabel from '@/Components/InputLabel';
+import ZoneSelect from '@/Components/ZoneSelect';
 import { router } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
 import { SOURCE_LABELS, folderOf, isImage, makeBatches, readDroppedEntries } from '@/Utils/photoUpload';
@@ -18,12 +19,13 @@ const effectiveDate = (item, overrides) => {
 
 const formatDate = (value) => (value ? value.slice(0, 16).replace(' ', ' at ') : '—');
 
-export default function Create({ projects = [], uploadLimits = { maxFiles: 10, maxBytes: 0, maxFileBytes: 20 * 1024 * 1024 } }) {
+export default function Create({ projects = [], zones = [], uploadLimits = { maxFiles: 10, maxBytes: 0, maxFileBytes: 20 * 1024 * 1024 } }) {
     const [items, setItems] = useState([]);
     const [tooLarge, setTooLarge] = useState([]);
     const [overrides, setOverrides] = useState({});
     const [expanded, setExpanded] = useState({});
     const [projectId, setProjectId] = useState(projects.length === 1 ? String(projects[0].id) : '');
+    const [zoneId, setZoneId] = useState('');
     const [phase, setPhase] = useState('select'); // select | resolving | review | uploading | done
     const [progress, setProgress] = useState({ sent: 0, uploaded: 0, skipped: 0, failed: 0 });
     const [errors, setErrors] = useState([]);
@@ -104,6 +106,7 @@ export default function Create({ projects = [], uploadLimits = { maxFiles: 10, m
         for (const batch of makeBatches(items, uploadLimits)) {
             const form = new FormData();
             form.append('project_id', projectId);
+            if (zoneId) form.append('zone_id', zoneId);
             batch.forEach((item, i) => {
                 form.append(`photos[${i}]`, item.file, item.file.name);
                 form.append(`relative_paths[${i}]`, item.path);
@@ -331,7 +334,10 @@ export default function Create({ projects = [], uploadLimits = { maxFiles: 10, m
                                 id="photo-upload-project-id"
                                 value={projectId}
                                 disabled={busy}
-                                onChange={(e) => setProjectId(e.target.value)}
+                                onChange={(e) => {
+                                    setProjectId(e.target.value);
+                                    setZoneId('');
+                                }}
                                 required
                             >
                                 <option value="">Select a project</option>
@@ -342,6 +348,8 @@ export default function Create({ projects = [], uploadLimits = { maxFiles: 10, m
                                 ))}
                             </SelectInput>
                         </div>
+
+                        <ZoneSelect id="photo-upload-zone-id" zones={zones} projectId={projectId} value={zoneId} onChange={setZoneId} disabled={busy} />
 
                         <div className="flex justify-end gap-3 pt-4">
                             {items.length > 0 && !busy && (

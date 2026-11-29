@@ -5,11 +5,14 @@ import { router } from '@inertiajs/react';
 import { useState, useRef } from 'react';
 import InputLabel from '@/Components/InputLabel';
 import InputError from '@/Components/InputError';
+import ZoneSelect from '@/Components/ZoneSelect';
 import { buttonProps } from '@/Utils/a11y';
 import useAction, { visit } from '@/Hooks/useAction';
 
-export default function FileUploadForm({ title, breadcrumbs, accept, hint, submitLabel, storeRoute, filesKey, projects }) {
+export default function FileUploadForm({ title, breadcrumbs, accept, hint, submitLabel, storeRoute, filesKey, projects, zones = [] }) {
     const [files, setFiles] = useState([]);
+    const [projectId, setProjectId] = useState('');
+    const [zoneId, setZoneId] = useState('');
     const [fileCount, setFileCount] = useState(0);
     const fileInputRef = useRef(null);
 
@@ -30,7 +33,8 @@ export default function FileUploadForm({ title, breadcrumbs, accept, hint, submi
         files.forEach((file, index) => {
             formData.append(`${filesKey}[${index}]`, file);
         });
-        formData.append('project_id', e.target.project_id.value);
+        formData.append('project_id', projectId);
+        if (zoneId) formData.append('zone_id', zoneId);
 
         upload.run(formData);
     };
@@ -68,7 +72,16 @@ export default function FileUploadForm({ title, breadcrumbs, accept, hint, submi
 
                 <div>
                     <InputLabel htmlFor="fileuploadform-project-id" value="Project" />
-                    <SelectInput id="fileuploadform-project-id" name="project_id" required>
+                    <SelectInput
+                        id="fileuploadform-project-id"
+                        name="project_id"
+                        required
+                        value={projectId}
+                        onChange={(e) => {
+                            setProjectId(e.target.value);
+                            setZoneId('');
+                        }}
+                    >
                         <option value="">Select a project</option>
                         {projects.map((project) => (
                             <option key={project.id} value={project.id}>
@@ -77,6 +90,8 @@ export default function FileUploadForm({ title, breadcrumbs, accept, hint, submi
                         ))}
                     </SelectInput>
                 </div>
+
+                <ZoneSelect id="fileuploadform-zone-id" zones={zones} projectId={projectId} value={zoneId} onChange={setZoneId} />
 
                 <FormActions
                     cancelHref={route(storeRoute.replace('.store', ''))}

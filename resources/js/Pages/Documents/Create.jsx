@@ -1,6 +1,6 @@
 import FileUploadForm from '@/Components/FileUploadForm';
 
-export default function Create({ projects }) {
+export default function Create({ projects, zones = [] }) {
     return (
         <FileUploadForm
             title="Upload Documents"
@@ -14,6 +14,7 @@ export default function Create({ projects }) {
             storeRoute="documents.store"
             filesKey="documents"
             projects={projects}
+            zones={zones}
         />
     );
 }

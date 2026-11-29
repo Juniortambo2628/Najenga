@@ -180,6 +180,14 @@ class Project extends Model implements Workspace
     {
         return $this->hasMany(ProjectTimeline::class);
     }
+
+    /**
+     * The project's parts (Kitchen, Garden), in the order they are shown.
+     */
+    public function zones(): HasMany
+    {
+        return $this->hasMany(ProjectZone::class)->orderBy('position')->orderBy('id');
+    }
     /**
      * Get all comments for this project.
      */

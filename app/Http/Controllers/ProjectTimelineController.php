@@ -35,7 +35,12 @@ class ProjectTimelineController extends Controller
         }
 
         return Page::render('Timeline', [
-            'timelines' => $timelines->orderBy('start_date', 'desc')->get(),
+            'zones' => $this->getEditableZones(),
+            'timelines' => $timelines
+                ->with('zone:id,name')
+                ->withCount(['checkpoints', 'checkpoints as checkpoints_signed_count' => fn ($q) => $q->whereNotNull('signed_off_at')])
+                ->orderBy('start_date', 'desc')
+                ->get(),
             'expenses' => $expenses->orderBy('expense_date', 'desc')->get()->map(fn ($e) => [
                 'id' => $e->id,
                 'title' => $e->title,
@@ -74,10 +79,16 @@ class ProjectTimelineController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
+        $zones = $this->getEditableZones();
+        // From a zone's page (?zone=ID): that zone and its project, picked.
+        $zone = $zones->firstWhere('id', $request->integer('zone'));
+
         return Page::render('Timeline/Create', [
             'projects' => $this->getEditableProjects(),
+            'zones' => $zones,
+            'zone' => $zone ? ['id' => $zone->id, 'project_id' => $zone->project_id] : null,
         ]);
     }
 
@@ -92,9 +103,48 @@ class ProjectTimelineController extends Controller
     {
         $this->authorize('view', $timeline);
 
+        $user = auth()->user();
+        $timeline->load(['project:id,name,client_id', 'zone:id,name', 'checkpoints.photo', 'checkpoints.doneBy', 'checkpoints.signedOffBy']);
+        $canUpdate = $user->can('update', $timeline);
+
         return Page::render('Timeline/Show', [
-            'timeline' => $timeline->load('project:id,name'),
-            'can' => ['update' => auth()->user()->can('update', $timeline)],
+            'timeline' => [
+                ...$timeline->only(['id', 'title', 'description', 'project_id', 'zone_id', 'status', 'priority']),
+                'start_date' => $timeline->start_date?->format('Y-m-d'),
+                'end_date' => $timeline->end_date?->format('Y-m-d'),
+                'project' => $timeline->project ? ['id' => $timeline->project->id, 'name' => $timeline->project->name] : null,
+                'zone' => $timeline->zone ? ['id' => $timeline->zone->id, 'name' => $timeline->zone->name] : null,
+            ],
+            'checkpoints' => $timeline->checkpoints->map(fn ($checkpoint) => [
+                'id' => $checkpoint->id,
+                'title' => $checkpoint->title,
+                'requires_photo' => $checkpoint->requires_photo,
+                'state' => $checkpoint->state(),
+                'note' => $checkpoint->note,
+                'photo' => $checkpoint->photo ? [
+                    'id' => $checkpoint->photo->id,
+                    'title' => $checkpoint->photo->title,
+                    'thumb_url' => $checkpoint->photo->thumb_url,
+                ] : null,
+                'done_at' => $checkpoint->done_at?->toIso8601String(),
+                'done_by' => $checkpoint->doneBy?->name,
+                'signed_off_at' => $checkpoint->signed_off_at?->toIso8601String(),
+                'signed_off_by' => $checkpoint->signedOffBy?->name,
+            ])->values(),
+            // The photos a checkpoint's evidence can be chosen from: the zone's first.
+            'photos' => $canUpdate && $timeline->project
+                ? $timeline->project->photos()
+                    ->when($timeline->zone_id, fn ($q) => $q->orderByRaw('zone_id = ? desc', [$timeline->zone_id]))
+                    ->latest('photo_date')->latest('id')
+                    ->take(60)
+                    ->get()
+                    ->map(fn ($photo) => ['id' => $photo->id, 'title' => $photo->title, 'thumb_url' => $photo->thumb_url])
+                    ->values()
+                : [],
+            'can' => [
+                'update' => $canUpdate,
+                'sign_off' => $timeline->project && (int) $timeline->project->client_id === (int) $user->id,
+            ],
         ]);
     }
 
@@ -114,6 +164,7 @@ class ProjectTimelineController extends Controller
         return Page::render('Timeline/Edit', [
             'timeline' => $timeline,
             'projects' => $this->getEditableProjects(),
+            'zones' => $this->getEditableZones(),
         ]);
     }
 

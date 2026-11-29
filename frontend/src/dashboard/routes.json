@@ -24,6 +24,12 @@
     "api.user": "/api/user",
     "api.verify-2fa": "/api/verify-2fa",
     "calendar.index": "/calendar",
+    "checkpoints.complete": "/checkpoints/{checkpoint}/complete",
+    "checkpoints.destroy": "/checkpoints/{checkpoint}",
+    "checkpoints.reopen": "/checkpoints/{checkpoint}/reopen",
+    "checkpoints.sign-off": "/checkpoints/{checkpoint}/sign-off",
+    "checkpoints.store": "/timelines/{timeline}/checkpoints",
+    "checkpoints.update": "/checkpoints/{checkpoint}",
     "comments.destroy": "/comments/{comment}",
     "comments.index": "/comments",
     "comments.store": "/comments",
@@ -188,5 +194,10 @@
     "whatsapp.settings": "/whatsapp/settings",
     "whatsapp.settings.update": "/whatsapp/settings",
     "whatsapp.test-connection": "/whatsapp/test-connection",
-    "whatsapp.test-send": "/whatsapp/settings/test-send"
+    "whatsapp.test-send": "/whatsapp/settings/test-send",
+    "zones.destroy": "/zones/{zone}",
+    "zones.index": "/zones",
+    "zones.show": "/zones/{zone}",
+    "zones.store": "/zones",
+    "zones.update": "/zones/{zone}"
 }
