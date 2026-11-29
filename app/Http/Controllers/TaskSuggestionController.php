@@ -40,7 +40,7 @@ class TaskSuggestionController extends Controller
             'due_time' => array_key_exists('due_time', $data) ? $data['due_time'] : ($suggestion->due_time ? substr($suggestion->due_time, 0, 5) : null),
         ];
 
-        $added = ($data['as'] ?? ($suggestion->as_event ? 'event' : 'task')) === 'event' && $fields['due_on'] && class_exists(\App\Models\Event::class)
+        $added = ($data['as'] ?? ($suggestion->as_event ? 'event' : 'task')) === 'event' && $fields['due_on']
             ? app(\App\Services\Calendar\EventFromSuggestion::class)->create($suggestion, $project, $fields, $request->user())
             : $this->createTask($suggestion, $project, $fields, $data['assignee_id'] ?? null, $request);
 

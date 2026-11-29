@@ -42,6 +42,11 @@ Route::get('/invitations/{invitation}/accept', [\App\Http\Controllers\ProjectInv
     ->middleware('signed')
     ->name('invitations.accept');
 
+// Accept / Decline from an invite email: signed, so it works signed out.
+Route::get('/events/{event}/respond/{user}/{response}', [\App\Http\Controllers\EventController::class, 'respondLink'])
+    ->middleware('signed')
+    ->name('events.respond-link');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     // Projects
     Route::get('/overview', [\App\Http\Controllers\ProjectController::class, 'overview'])->name('overview');
@@ -189,6 +194,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/tasks/{task}', [\App\Http\Controllers\TaskController::class, 'destroy'])->name('tasks.destroy');
     Route::post('/task-suggestions/{suggestion}/accept', [\App\Http\Controllers\TaskSuggestionController::class, 'accept'])->name('task-suggestions.accept');
     Route::post('/task-suggestions/{suggestion}/dismiss', [\App\Http\Controllers\TaskSuggestionController::class, 'dismiss'])->name('task-suggestions.dismiss');
+
+    // The calendar: meetings, site visits, flights, to-dos when due, timeline phases
+    Route::get('/calendar', [\App\Http\Controllers\CalendarController::class, 'index'])->name('calendar.index');
+    Route::post('/events', [\App\Http\Controllers\EventController::class, 'store'])->name('events.store');
+    Route::patch('/events/{event}', [\App\Http\Controllers\EventController::class, 'update'])->name('events.update');
+    Route::delete('/events/{event}', [\App\Http\Controllers\EventController::class, 'destroy'])->name('events.destroy');
+    Route::post('/events/{event}/respond', [\App\Http\Controllers\EventController::class, 'respond'])->name('events.respond');
+    Route::get('/events/{event}/ics', [\App\Http\Controllers\EventController::class, 'ics'])->name('events.ics');
 
     // Other pages
     Route::get('/activity-logs', [\App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity.logs');
