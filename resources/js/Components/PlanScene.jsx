@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { planRatio, planWidthMetres, progressColour, progressOn, wallHeightFor, wallSegments, pinShownOn, WALL_HEIGHT_M } from '@/Utils/plan3d';
@@ -14,6 +14,7 @@ const WALL_THICKNESS = 0.14;
 export default function PlanScene({ plan, zones = [], date, selectedKey = null, onPick, className = '' }) {
     const mount = useRef(null);
     const world = useRef(null);
+    const [unavailable, setUnavailable] = useState(false);
 
     // Build the scene once per plan.
     useEffect(() => {
@@ -23,7 +24,7 @@ export default function PlanScene({ plan, zones = [], date, selectedKey = null, 
         try {
             renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         } catch {
-            el.dataset.webgl = 'unavailable';
+            setUnavailable(true);
             return undefined;
         }
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -178,5 +179,13 @@ export default function PlanScene({ plan, zones = [], date, selectedKey = null, 
         });
     }, [zones, date, selectedKey, onPick, plan.id, plan.rooms, plan.pins]);
 
-    return <div ref={mount} className={`absolute inset-0 touch-none overflow-hidden rounded-xl bg-slate-900 ${className}`} />;
+    return (
+        <div ref={mount} className={`absolute inset-0 touch-none overflow-hidden rounded-xl bg-slate-900 ${className}`}>
+            {unavailable && (
+                <p role="alert" className="m-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+                    This browser can't draw 3D (WebGL is off or not supported). The side panel still shows each zone on the day.
+                </p>
+            )}
+        </div>
+    );
 }

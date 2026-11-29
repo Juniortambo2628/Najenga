@@ -61,7 +61,7 @@ function PlanSection({ plans, zones }) {
                             {p.title}
                         </button>
                     ))}
-                    <Link href={route('floor-plans.3d', plan.id)} className="text-sm text-[#DC143C] hover:text-white">See it in 3D</Link>
+                    <Link href={route('floor-plans.3d', plan.id)} className="text-sm text-[#DC143C] hover:text-white">3D view</Link>
                     <Link href={route('floor-plans.show', plan.id)} className="text-sm text-[#DC143C] hover:text-white">Open plan</Link>
                 </div>
             </div>

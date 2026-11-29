@@ -11,35 +11,32 @@ const PlanScene = lazy(() => import('@/Components/PlanScene'));
 const STEPS = 60;
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
-/** A zone's line in the side panel: how far it was on the day. */
+/** A zone's line in the side panel: how far it was on the day; its name picks its room on the plan. */
 function ZoneProgress({ zone, progress, rooms, selected, onSelect }) {
     const percent = progress === null ? null : Math.round(progress * 100);
     return (
-        <button
-            type="button"
-            onClick={onSelect}
-            aria-pressed={selected}
-            className={`w-full rounded-xl p-3 text-left transition ${selected ? 'bg-white/10' : 'bg-white/5 hover:bg-white/10'}`}
-        >
-            <span className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
-                <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-white">
+        <div className={`rounded-xl p-3 transition ${selected ? 'bg-white/10' : 'bg-white/5 hover:bg-white/10'}`}>
+            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
+                <button type="button" onClick={onSelect} aria-pressed={selected} className="flex min-w-0 items-center gap-2 rounded text-left text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60">
                     <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-sm" style={{ background: hex(progressColour(progress)) }} />
                     <span className="truncate">{zone.name}</span>
-                </span>
+                </button>
                 <span className="shrink-0 text-white/50">{percent === null ? 'Nothing to measure' : `${percent}%`}</span>
-            </span>
-            <span
-                role="progressbar"
-                aria-label={`${zone.name}: how far it was on the day`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent ?? 0}
-                className="block h-2 overflow-hidden rounded-full bg-white/10"
-            >
-                <span className="block h-full rounded-full" style={{ width: `${percent ?? 0}%`, background: hex(progressColour(progress)) }} />
-            </span>
-            {rooms.length > 0 && <span className="mt-1.5 block truncate text-xs text-white/45">{rooms.join(', ')}</span>}
-        </button>
+            </div>
+            {percent !== null && (
+                <div
+                    role="progressbar"
+                    aria-label={`${zone.name}: how far it was on the day`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                    className="h-2 overflow-hidden rounded-full bg-white/10"
+                >
+                    <div className="h-full rounded-full" style={{ width: `${percent}%`, background: hex(progressColour(progress)) }} />
+                </div>
+            )}
+            {rooms.length > 0 && <p className="mt-1.5 truncate text-xs text-white/45">{rooms.join(', ')}</p>}
+        </div>
     );
 }
 
@@ -130,9 +127,12 @@ export default function FloorPlanView3d({ plan, zones = [], range }) {
                 ]}
             >
                 <div className="flex h-full min-h-[22rem] flex-col gap-3">
-                    <div className="relative min-h-[16rem] flex-1" role="img" aria-label={`The plan in 3D on ${formatDate(date)}: ${zoneRows.map((r) => `${r.zone.name} ${r.progress === null ? 'not measured' : `${Math.round(r.progress * 100)}%`}`).join(', ') || 'no zones'}`}>
-                        <Suspense fallback={<p className="p-4 text-sm text-white/50">Loading the 3D view…</p>}>
-                            <PlanScene plan={plan} zones={zones} date={date} selectedKey={selectedKey} onPick={pick} />
+                    <div className="relative min-h-[16rem] flex-1">
+                        <Suspense fallback={<p className="py-20 text-center text-gray-400">Loading the 3D view…</p>}>
+                            {/* What the picture shows is in the side panel, for each zone. */}
+                            <div role="img" aria-label={`The plan in 3D on ${formatDate(date)}. Each zone's progress is listed beside it.`} className="absolute inset-0">
+                                <PlanScene plan={plan} zones={zones} date={date} selectedKey={selectedKey} onPick={pick} />
+                            </div>
                         </Suspense>
                         <p aria-hidden="true" className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-white/50">Drag to turn, scroll or pinch to zoom, click a room to pick it</p>
                     </div>
