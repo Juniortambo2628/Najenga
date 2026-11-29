@@ -88,3 +88,18 @@ Versions only; nothing on screen changes. `@okjt/dashboard` 0.11, `@okjt/ui`
   `formatDateTime` / `statusLabel`. Each would change how something looks
   or behaves, so each is its own PR.
 
+## Kit 0.12 to 0.23
+
+Versions only; nothing on screen changes. `@okjt/dashboard` 0.21, `@okjt/ui`
+0.8, `@okjt/site` 0.5, `okjt/laravel-kit` 0.23 (builds on the kit 0.11 step
+above).
+
+- Everything new in these releases is opt-in, and Najenga uses none of it
+  yet: switches, the client error log, the media library, site settings,
+  page copy and photos, FAQs, the contact form, privacy (erasure requests,
+  retention), M-Pesa prompts and the pasted-message parser. Najenga
+  publishes none of the kit's migrations, so no tables are added, and it
+  declares no `mpesa` switch, so the kit schedules no M-Pesa job.
+- Candidates for their own PRs: `Receipts/PaymentMessages` beside the kit's
+  `MessageParser` (Najenga's reads OCR text, several readings of one photo;
+  the kit's reads pasted text), and the kit's media library beside Spatie's.
