@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { checkpointProgress, progressLabel } from '@/Components/ZoneCard';
+import { PinMarker } from '@/Components/PlanPins';
 
 /** The middle of a room's outline, as fractions of the plan, for its label. */
 export function centroid(outline = []) {
@@ -39,7 +40,7 @@ export function PlanLegend() {
  * zone's checkpoints are, and opening the zone's page. `highlightZoneId`
  * picks one zone out (a zone's own page).
  */
-export default function PlanMap({ plan, zones = [], highlightZoneId = null, className = '' }) {
+export default function PlanMap({ plan, zones = [], highlightZoneId = null, showPins = true, className = '' }) {
     const byId = Object.fromEntries(zones.map((z) => [z.id, z]));
     const ratio = plan.width && plan.height ? `${plan.width} / ${plan.height}` : undefined;
 
@@ -83,6 +84,9 @@ export default function PlanMap({ plan, zones = [], highlightZoneId = null, clas
                     <span key={room.key} style={style} className={classes}>{label}</span>
                 );
             })}
+            {showPins && (plan.pins ?? [])
+                .filter((pin) => !pin.resolved && (!highlightZoneId || pin.zone_id === highlightZoneId))
+                .map((pin) => <PinMarker key={`pin-${pin.id}`} pin={pin} />)}
         </div>
     );
 }

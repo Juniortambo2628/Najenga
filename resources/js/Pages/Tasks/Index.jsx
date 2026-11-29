@@ -112,7 +112,8 @@ function TaskRow({ task, today, onToggle, onOpen, onEdit, onDelete, toggling, is
                     {task.zone_name && <span><i aria-hidden="true" className="fas fa-border-all mr-1.5" />{task.zone_name}</span>}
                     {task.project_name && <span><i aria-hidden="true" className="fas fa-project-diagram mr-1.5" />{task.project_name}</span>}
                     {task.comments_count > 0 && <span><i aria-hidden="true" className="fas fa-comment mr-1.5" />{task.comments_count}</span>}
-                    {task.source !== 'manual' && <span className="text-xs"><i aria-hidden="true" className="fas fa-wand-magic-sparkles mr-1.5" />Found in an upload</span>}
+                    {task.source === 'plan' && <span className="text-xs"><i aria-hidden="true" className="fas fa-map-pin mr-1.5" />Pinned on a floor plan</span>}
+                    {task.source !== 'manual' && task.source !== 'plan' && <span className="text-xs"><i aria-hidden="true" className="fas fa-wand-magic-sparkles mr-1.5" />Found in an upload</span>}
                     {PRIORITY_STYLES[task.priority] && (
                         <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${PRIORITY_STYLES[task.priority]}`}>{task.priority}</span>
                     )}

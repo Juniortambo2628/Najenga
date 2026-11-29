@@ -68,6 +68,15 @@ describe('PlanMap', () => {
         expect(screen.getByText(/1 of 4 checkpoints signed off/)).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: /Store/ })).toBeNull();
     });
+
+    it('shows open pins, each leading to its to-do or photo', () => {
+        render(<PlanMap plan={{ ...plan, pins: [
+            { id: 7, kind: 'issue', x: 0.15, y: 0.15, body: 'Socket off', resolved: false, task: { id: 40, title: 'Socket off', status: 'open' } },
+            { id: 9, kind: 'issue', x: 0.2, y: 0.2, body: 'Fixed thing', resolved: true, task: { id: 41, title: 'Fixed', status: 'done' } },
+        ] }} zones={[kitchen]} />);
+        expect(screen.getByRole('link', { name: 'Issue: Socket off' })).toHaveAttribute('href', '/tasks');
+        expect(screen.queryByRole('link', { name: /Fixed thing/ })).toBeNull();
+    });
 });
 
 describe('Floor plans page', () => {
@@ -88,6 +97,7 @@ describe('Floor plan editor', () => {
         render(<FloorPlanShow plan={plan} zones={[kitchen]} can={{ update: true, read: true }} />);
         expect(screen.getByRole('button', { name: 'Read Rooms' })).toBeInTheDocument();
 
+        fireEvent.click(screen.getByRole('button', { name: 'Rooms' }));
         fireEvent.click(screen.getByRole('button', { name: /Store/ }));
         expect(screen.getByLabelText('Name')).toHaveValue('Store');
         expect(screen.getAllByRole('button', { name: /Store: corner/ })).toHaveLength(4);
@@ -95,6 +105,30 @@ describe('Floor plan editor', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Add Room' }));
         expect(screen.getByLabelText('Name')).toHaveValue('Room 3');
         expect(screen.getByText('On save, make a zone for each room without one')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Move Room 3: arrow keys move the whole room' })).toBeInTheDocument();
+    });
+
+    const pins = [
+        { id: 7, kind: 'issue', x: 0.15, y: 0.15, body: 'Socket off the drawing', room_key: 'a', zone_id: 1, resolved: false, task: { id: 40, title: 'Socket off the drawing', status: 'open' }, photo: null },
+        { id: 8, kind: 'note', x: 0.9, y: 0.9, body: 'Septic tank', room_key: null, zone_id: null, resolved: false, task: null, photo: null },
+    ];
+
+    it('shows the pins by room, and opens a pin with its to-do', () => {
+        render(<FloorPlanShow plan={{ ...plan, pins }} zones={[kitchen]} can={{ update: true, read: false }} />);
+        expect(screen.getByRole('button', { name: 'Pins', pressed: true })).toBeInTheDocument();
+        expect(screen.getByText('Not in a room')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Issue: Socket off the drawing', pressed: false })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Note: Septic tank' }));
+        expect(screen.getByRole('button', { name: /Mark resolved/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Remove pin/ })).toBeInTheDocument();
+    });
+
+    it('opens the pin dialog where the plan is clicked', () => {
+        render(<FloorPlanShow plan={{ ...plan, pins }} zones={[kitchen]} can={{ update: true, read: false }} />);
+        fireEvent.click(screen.getByRole('img', { name: 'Floor plan: Ground floor' }));
+        expect(screen.getByRole('heading', { name: 'Pin on the plan' })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: /Issue/ })).toHaveAttribute('aria-checked', 'true');
     });
 
     it('says while the rooms are read, or why they could not be', () => {

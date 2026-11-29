@@ -41,10 +41,10 @@ waits for the photo.
 
 | Step | What | Status |
 |---|---|---|
-| 2.1 | **Floor plans** (`floor_plans`): a plan from a PDF (its first page, drawn in the browser with pdf.js) or a photo of a paper plan, kept as an image; or from a drawing already in Documents. Several per project (one per floor). | This PR |
-| 2.2 | **Rooms**: shapes on the plan (x and y from 0 to 1 across the image), each with a name, an optional area and a zone. **Claude reads them** (`FloorPlanReader`: one call per read, Claude Opus 5.5 with structured output, run after the response; the page follows it). People correct them in the editor: pick a room, drag its corners or the whole room (arrow keys move a corner), add and remove rooms. On save, a room without a zone can get a new zone of its own name. Without an API key, rooms are drawn by hand. | This PR |
-| 2.3 | **Progress map**: the plan with each room coloured by its zone's checkpoints signed off, on the Zones page (one tab per floor) and on a zone's page (its room picked out). A room opens its zone. | This PR |
-| 2.4 | **Pins**: `annotations` already holds a position on any record. On the plan, a pin is a photo taken there, an issue (opening a to-do) or a checkpoint. Clicking a room lists everything that happened in it. | Next |
+| 2.1 | **Floor plans** (`floor_plans`): a plan from a PDF (its first page, drawn in the browser with pdf.js) or a photo of a paper plan, kept as an image; or from a drawing already in Documents. Several per project (one per floor). | Done (#109) |
+| 2.2 | **Rooms**: shapes on the plan (x and y from 0 to 1 across the image), each with a name, an optional area and a zone. **Claude reads them** (`FloorPlanReader`: one call per read, Claude Opus 5.5 with structured output, run after the response; the page follows it). People correct them in the editor: pick a room, drag its corners or the whole room (arrow keys move a corner), add and remove rooms. On save, a room without a zone can get a new zone of its own name. Without an API key, rooms are drawn by hand. | Done (#109) |
+| 2.3 | **Progress map**: the plan with each room coloured by its zone's checkpoints signed off, on the Zones page (one tab per floor) and on a zone's page (its room picked out). A room opens its zone. | Done (#109) |
+| 2.4 | **Pins** (`plan_pins`): click the plan to pin an issue, a photo of the project or a note at that spot. A pin falls in the room under it and takes that room's zone; an issue opens a to-do there (source `plan`), and resolving the pin ticks the to-do off. Pins are listed by room on the plan page; open ones show on the progress maps, and a zone's page lists its pins. Owners and editors pin; members see them. Also: a whole room moves with the arrow keys. | This PR |
 
 Needs: `ANTHROPIC_API_KEY` on the server for Claude to read plans (`config/services.php` → `anthropic`). Each read is one request with the plan image.
 

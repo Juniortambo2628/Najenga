@@ -76,12 +76,19 @@ class FloorPlanController extends Controller
     {
         $this->authorize('view', $floorPlan);
 
+        $canUpdate = $request->user()->can('update', $floorPlan);
+
         return Page::render('FloorPlans/Show', [
             'plan' => self::present($floorPlan->load('project')),
+            // The photos a photo pin can be chosen from, newest first.
+            'photos' => $canUpdate
+                ? $floorPlan->project->photos()->latest('photo_date')->latest('id')->take(60)->get()
+                    ->map(fn ($photo) => ['id' => $photo->id, 'title' => $photo->title, 'thumb_url' => $photo->thumb_url])->values()
+                : [],
             'zones' => ProjectZone::where('project_id', $floorPlan->project_id)->withProgress()
                 ->orderBy('position')->orderBy('id')->get()->map->toSummary()->values(),
             'can' => [
-                'update' => $request->user()->can('update', $floorPlan),
+                'update' => $canUpdate,
                 'read' => $reader->available(),
             ],
         ]);
@@ -170,6 +177,7 @@ class FloorPlanController extends Controller
             'read_status' => $plan->read_status,
             'read_error' => $plan->read_error,
             'read_at' => $plan->read_at?->toIso8601String(),
+            'pins' => $plan->pins()->with(['photo', 'task', 'user'])->get()->map->present()->values(),
         ];
     }
 

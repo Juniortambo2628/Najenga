@@ -1,8 +1,12 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { router } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import DetailPage from '@/Components/DetailPage';
 import { centroid, roomTone, PlanLegend } from '@/Components/PlanMap';
+import { PinMarker, PinRow, pinMeta } from '@/Components/PlanPins';
+import Modal from '@/Components/Modal';
+import Button from '@/Components/Button';
+import TextArea from '@/Components/TextArea';
 import InputLabel from '@/Components/InputLabel';
 import InputError from '@/Components/InputError';
 import TextInput from '@/Components/TextInput';
@@ -32,7 +36,8 @@ export function moveOutline(outline, dx, dy) {
 }
 
 /** The plan with its rooms: click a room to pick it, drag its corners or the room itself. */
-function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable }) {
+function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable, mode = 'rooms', pins = [], selectedPin = null, onSelectPin, onPlace }) {
+    const pinning = mode === 'pins';
     const box = useRef(null);
     const drag = useRef(null);
     const ratio = plan.width && plan.height ? `${plan.width} / ${plan.height}` : undefined;
@@ -42,7 +47,7 @@ function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable
         return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)];
     };
     const start = (e, room, index) => {
-        if (!editable) return;
+        if (!editable || pinning) return;
         e.preventDefault();
         e.stopPropagation();
         e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -70,7 +75,15 @@ function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable
     };
 
     return (
-        <div ref={box} onPointerMove={move} onPointerUp={end} onPointerCancel={end} className="relative w-full touch-none select-none overflow-hidden rounded-xl bg-white" style={{ aspectRatio: ratio }}>
+        <div
+            ref={box}
+            onPointerMove={move}
+            onPointerUp={end}
+            onPointerCancel={end}
+            onClick={(e) => pinning && editable && onPlace?.(...pointAt(e))}
+            className={`relative w-full touch-none select-none overflow-hidden rounded-xl bg-white ${pinning && editable ? 'cursor-crosshair' : ''}`}
+            style={{ aspectRatio: ratio }}
+        >
             {plan.image_url && <img src={plan.image_url} alt={`Floor plan: ${plan.title}`} draggable={false} className="block h-full w-full object-contain" />}
             <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
                 {rooms.map((room) => {
@@ -84,8 +97,8 @@ function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable
                             stroke={isSelected ? '#DC143C' : tone.stroke}
                             strokeWidth={isSelected ? 3 : 1.5}
                             vectorEffect="non-scaling-stroke"
-                            className={editable ? 'cursor-move' : 'cursor-pointer'}
-                            onPointerDown={(e) => (editable ? start(e, room, null) : onSelect(room.key))}
+                            className={pinning ? '' : editable ? 'cursor-move' : 'cursor-pointer'}
+                            onPointerDown={(e) => (pinning ? null : editable ? start(e, room, null) : onSelect(room.key))}
                         />
                     );
                 })}
@@ -98,7 +111,8 @@ function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable
                     </span>
                 );
             })}
-            {editable && rooms.filter((r) => r.key === selected).flatMap((room) => room.outline.map(([x, y], i) => (
+            {pinning && pins.map((pin) => <PinMarker key={pin.id} pin={pin} selected={pin.id === selectedPin} onSelect={onSelectPin} />)}
+            {editable && !pinning && rooms.filter((r) => r.key === selected).flatMap((room) => room.outline.map(([x, y], i) => (
                 <button
                     key={`${room.key}-${i}`}
                     type="button"
@@ -136,9 +150,174 @@ function RoomFields({ room, zones, onChange, onRemove, editable, errors = {} }) 
                 <InputError id={`${id}-area-error`} message={errors.area_m2} className="mt-1" />
             </div>
             {editable && (
-                <button type="button" onClick={onRemove} className="text-sm text-gray-400 hover:text-red-400">
-                    <i aria-hidden="true" className="fas fa-trash mr-1.5" />Remove room
-                </button>
+                <div className="flex flex-wrap items-center gap-4">
+                    <button
+                        type="button"
+                        onKeyDown={(e) => {
+                            const keys = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] };
+                            if (!keys[e.key]) return;
+                            e.preventDefault();
+                            onChange({ outline: moveOutline(room.outline, ...keys[e.key]) });
+                        }}
+                        className="text-sm text-gray-400 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 rounded"
+                        aria-label={`Move ${room.name}: arrow keys move the whole room`}
+                    >
+                        <i aria-hidden="true" className="fas fa-up-down-left-right mr-1.5" />Move (arrow keys)
+                    </button>
+                    <button type="button" onClick={onRemove} className="text-sm text-gray-400 hover:text-red-400">
+                        <i aria-hidden="true" className="fas fa-trash mr-1.5" />Remove room
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+const PIN_KINDS = [
+    { value: 'issue', label: 'Issue', icon: 'fa-triangle-exclamation', hint: 'Something wrong or not as drawn. It goes on the to-do list, in the room\'s zone.' },
+    { value: 'photo', label: 'Photo', icon: 'fa-camera', hint: 'Where a photo of the project was taken.' },
+    { value: 'note', label: 'Note', icon: 'fa-note-sticky', hint: 'Anything worth knowing at this spot.' },
+];
+
+/** Pin something at a point on the plan: an issue, a photo, or a note. */
+function AddPinModal({ point, planId, photos, onClose }) {
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({ kind: 'issue', body: '', photo_id: '', x: 0, y: 0 });
+    // The point goes with the form: set it each time the dialog opens at one.
+    useEffect(() => {
+        if (point) setData((d) => ({ ...d, x: point[0], y: point[1] }));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the point only
+    }, [point]);
+    const close = () => {
+        onClose();
+        reset();
+        clearErrors();
+    };
+    const submit = (e) => {
+        e.preventDefault();
+        post(route('plan-pins.store', planId), {
+            preserveScroll: true,
+            onSuccess: close,
+        });
+    };
+    const kind = PIN_KINDS.find((k) => k.value === data.kind);
+
+    return (
+        <Modal show={point !== null} onClose={close} maxWidth="lg">
+            {point && (
+                <div className="p-8">
+                    <h2 className="text-xl font-bold text-white mb-6">Pin on the plan</h2>
+                    <form onSubmit={submit} className="space-y-5">
+                        <fieldset>
+                            <legend id="pin-kind-label" className="block text-sm font-medium text-gray-300 mb-1.5">What is it?</legend>
+                            <div role="radiogroup" aria-labelledby="pin-kind-label" className="grid grid-cols-3 gap-2">
+                                {PIN_KINDS.map((k) => (
+                                    <button
+                                        key={k.value}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={data.kind === k.value}
+                                        onClick={() => setData('kind', k.value)}
+                                        className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${data.kind === k.value ? 'border-[#DC143C] bg-[#8B0000]/20 text-white' : 'border-white/10 bg-white/5 text-gray-300 hover:bg-white/10'}`}
+                                    >
+                                        <i aria-hidden="true" className={`fas ${k.icon}`} />{k.label}
+                                    </button>
+                                ))}
+                            </div>
+                            <p className="text-xs text-gray-400 mt-1">{kind.hint}</p>
+                        </fieldset>
+                        {data.kind === 'photo' ? (
+                            <fieldset>
+                                <legend id="pin-photo-label" className="block text-sm font-medium text-gray-300 mb-1.5">Photo</legend>
+                                {photos.length === 0 ? (
+                                    <p className="text-sm text-white/50">
+                                        This project has no photos yet. <Link href={route('photos.create')} className="text-[#DC143C] hover:text-white">Upload one</Link>, then come back.
+                                    </p>
+                                ) : (
+                                    <div role="radiogroup" aria-labelledby="pin-photo-label" aria-describedby={errors.photo_id ? 'pin-photo-error' : undefined} className="grid max-h-60 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5">
+                                        {photos.map((photo) => {
+                                            const chosen = String(data.photo_id) === String(photo.id);
+                                            return (
+                                                <button
+                                                    key={photo.id}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={chosen}
+                                                    aria-label={photo.title || `Photo ${photo.id}`}
+                                                    onClick={() => setData('photo_id', chosen ? '' : photo.id)}
+                                                    className={`aspect-square overflow-hidden rounded-xl bg-white/5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${chosen ? 'ring-2 ring-[#DC143C]' : 'opacity-80 hover:opacity-100'}`}
+                                                >
+                                                    {photo.thumb_url && <img loading="lazy" decoding="async" src={photo.thumb_url} alt="" className="h-full w-full object-cover" />}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                                <InputError id="pin-photo-error" message={errors.photo_id} className="mt-1" />
+                            </fieldset>
+                        ) : null}
+                        <div>
+                            <InputLabel htmlFor="pin-body" value={data.kind === 'photo' ? 'Note (optional)' : data.kind === 'issue' ? 'What\'s wrong?' : 'Note'} />
+                            <TextArea
+                                id="pin-body"
+                                value={data.body}
+                                onChange={(e) => setData('body', e.target.value)}
+                                rows={3}
+                                placeholder={data.kind === 'issue' ? 'Socket 20 cm left of where the drawing has it' : 'Septic tank lid under the paving here'}
+                                aria-invalid={!!errors.body}
+                                aria-describedby={errors.body ? 'pin-body-error' : undefined}
+                                className="mt-1 block w-full"
+                            />
+                            <InputError id="pin-body-error" message={errors.body} className="mt-1" />
+                        </div>
+                        <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
+                            <Button variant="secondary" onClick={close} type="button">Cancel</Button>
+                            <Button type="submit" disabled={processing}>
+                                {processing ? 'Pinning...' : 'Pin It'}
+                            </Button>
+                        </div>
+                    </form>
+                </div>
+            )}
+        </Modal>
+    );
+}
+
+/** A picked pin in the side panel: what it says, its photo or to-do, and resolve or remove. */
+function PinDetails({ pin, roomName, editable, onClose }) {
+    const meta = pinMeta(pin);
+    const resolve = useAction(() => visit('patch', route('plan-pins.update', pin.id), { resolved: !pin.resolved }), { key: () => pin.id });
+    const remove = useAction(() => visit('delete', route('plan-pins.destroy', pin.id)), {
+        confirm: { title: 'Remove this pin?', message: pin.kind === 'issue' ? 'Its to-do stays on the list.' : 'It goes from the plan.', confirmLabel: 'Remove pin' },
+        key: () => pin.id,
+        onSuccess: onClose,
+    });
+
+    return (
+        <div className="space-y-3 rounded-xl border border-[#DC143C]/40 bg-white/5 p-3">
+            <p className="text-[11px] font-bold text-gray-500">{[meta.label, roomName].filter(Boolean).join(' · ')}</p>
+            {pin.body && <p className="whitespace-pre-wrap text-sm text-gray-200">{pin.body}</p>}
+            {pin.photo && (
+                <Link href={route('photos.show', pin.photo.id)} className="block h-24 w-24 overflow-hidden rounded-lg bg-white/5">
+                    {pin.photo.thumb_url && <img loading="lazy" decoding="async" src={pin.photo.thumb_url} alt={pin.photo.title || 'Pinned photo'} className="h-full w-full object-cover" />}
+                </Link>
+            )}
+            {pin.task && (
+                <Link href={route('tasks.index', { task: pin.task.id })} className="block text-sm text-[#DC143C] hover:text-white">
+                    To-do: {pin.task.title}{pin.task.status === 'done' ? ' (done)' : ''}
+                </Link>
+            )}
+            {pin.user_name && <p className="text-xs text-white/45">Pinned by {pin.user_name}</p>}
+            {editable && (
+                <div className="flex flex-wrap gap-4">
+                    {pin.kind !== 'photo' && (
+                        <button type="button" onClick={() => resolve.run()} disabled={resolve.pending} className="text-sm text-gray-300 hover:text-white">
+                            <i aria-hidden="true" className={`fas ${pin.resolved ? 'fa-rotate-left' : 'fa-check'} mr-1.5`} />{pin.resolved ? 'Open again' : 'Mark resolved'}
+                        </button>
+                    )}
+                    <button type="button" onClick={() => remove.run()} className="text-sm text-gray-400 hover:text-red-400">
+                        <i aria-hidden="true" className="fas fa-trash mr-1.5" />Remove pin
+                    </button>
+                </div>
             )}
         </div>
     );
@@ -149,8 +328,12 @@ function RoomFields({ room, zones, onChange, onRemove, editable, errors = {} }) 
  * each room is put in one of the project's zones (or gets one on save), and
  * coloured by how far that zone is.
  */
-export default function FloorPlanShow({ plan, zones = [], can = {} }) {
+export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} }) {
     const [rooms, setRooms] = useState(plan.rooms);
+    const pins = plan.pins ?? [];
+    const [mode, setMode] = useState(plan.rooms.length ? 'pins' : 'rooms');
+    const [selectedPin, setSelectedPin] = useState(null);
+    const [placing, setPlacing] = useState(null);
     const [selected, setSelected] = useState(null);
     const [dirty, setDirty] = useState(false);
     const [makeZones, setMakeZones] = useState(true);
@@ -178,6 +361,7 @@ export default function FloorPlanShow({ plan, zones = [], can = {} }) {
         setDirty(true);
     };
     const add = () => {
+        setMode('rooms');
         const room = newRoom(rooms.length);
         setRooms((list) => [...list, room]);
         setSelected(room.key);
@@ -225,8 +409,39 @@ export default function FloorPlanShow({ plan, zones = [], can = {} }) {
         onSuccess: () => setDirty(false),
     });
 
-    const current = rooms.find((r) => r.key === selected);
     const linked = rooms.filter((r) => r.zone_id).length;
+    const roomName = (key) => rooms.find((r) => r.key === key)?.name;
+    const openIssues = pins.filter((p) => p.kind === 'issue' && !p.resolved).length;
+    // Pins grouped by the room they fall in, rooms in plan order, then those in no room.
+    const pinGroups = [...rooms.map((r) => ({ key: r.key, name: r.name })), { key: null, name: 'Not in a room' }]
+        .map((g) => ({ ...g, pins: pins.filter((p) => (p.room_key ?? null) === g.key || (g.key === null && p.room_key && !rooms.some((r) => r.key === p.room_key))) }))
+        .filter((g) => g.pins.length > 0);
+
+    const pinsPanel = (
+        <div className="space-y-4">
+            {pins.length === 0 && (
+                <p className="text-sm text-white/50">
+                    No pins yet. {can.update ? 'Click the plan where something is: an issue, a photo taken there, or a note.' : ''}
+                </p>
+            )}
+            {pinGroups.map((group) => (
+                <section key={group.key ?? 'none'}>
+                    <h3 className="mb-1.5 text-[11px] font-bold text-gray-500">{group.name}</h3>
+                    <ul className="space-y-1.5">
+                        {group.pins.map((pin) => (
+                            <li key={pin.id}>
+                                {pin.id === selectedPin ? (
+                                    <PinDetails pin={pin} roomName={roomName(pin.room_key)} editable={can.update} onClose={() => setSelectedPin(null)} />
+                                ) : (
+                                    <PinRow pin={pin} onSelect={setSelectedPin} />
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            ))}
+        </div>
+    );
 
     return (
         <AuthenticatedLayout>
@@ -237,9 +452,15 @@ export default function FloorPlanShow({ plan, zones = [], can = {} }) {
                 summary={[
                     { label: 'Rooms', value: rooms.length, icon: 'fa-vector-square' },
                     { label: 'In a zone', value: `${linked}/${rooms.length}`, icon: 'fa-border-all' },
+                    { label: 'Open issues', value: openIssues, icon: 'fa-triangle-exclamation', hint: `${pins.length} pin${pins.length === 1 ? '' : 's'}` },
                 ]}
                 main={{ title: 'Plan', icon: 'fa-map' }}
-                details={{
+                details={mode === 'pins' ? {
+                    title: 'Pins',
+                    icon: 'fa-map-pin',
+                    subtitle: can.update ? 'Click the plan to pin something' : undefined,
+                    content: pinsPanel,
+                } : {
                     title: 'Rooms',
                     icon: 'fa-vector-square',
                     subtitle: can.update ? 'Pick a room on the plan or here' : undefined,
@@ -294,10 +515,41 @@ export default function FloorPlanShow({ plan, zones = [], can = {} }) {
                     {plan.read_status === 'read' && !dirty && rooms.length > 0 && can.update && (
                         <p className="text-xs text-white/50">The outlines read from the plan are a first draft: pick a room to check its corners, name and zone, then Save.</p>
                     )}
-                    <Editor plan={plan} rooms={rooms} zonesById={zonesById} selected={selected} onSelect={setSelected} onChange={change} editable={can.update} />
+                    <div role="group" aria-label="Show on the plan" className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1">
+                        {[{ value: 'pins', label: 'Pins', icon: 'fa-map-pin' }, { value: 'rooms', label: 'Rooms', icon: 'fa-vector-square' }].map((m) => (
+                            <button
+                                key={m.value}
+                                type="button"
+                                onClick={() => setMode(m.value)}
+                                aria-pressed={mode === m.value}
+                                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition ${mode === m.value ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+                            >
+                                <i aria-hidden="true" className={`fas ${m.icon} text-xs`} />{m.label}
+                            </button>
+                        ))}
+                    </div>
+                    {mode === 'pins' && dirty && (
+                        <p className="text-xs text-amber-300">Save the rooms first, so new pins land in the right room.</p>
+                    )}
+                    <Editor
+                        plan={plan}
+                        rooms={rooms}
+                        zonesById={zonesById}
+                        selected={selected}
+                        onSelect={setSelected}
+                        onChange={change}
+                        editable={can.update}
+                        mode={mode}
+                        pins={pins}
+                        selectedPin={selectedPin}
+                        onSelectPin={setSelectedPin}
+                        onPlace={(x, y) => setPlacing([Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000])}
+                    />
                     <PlanLegend />
                 </div>
             </DetailPage>
+
+            {can.update && <AddPinModal point={placing} planId={plan.id} photos={photos} onClose={() => setPlacing(null)} />}
         </AuthenticatedLayout>
     );
 }

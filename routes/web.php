@@ -150,6 +150,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/floor-plans/{floorPlan}', [\App\Http\Controllers\FloorPlanController::class, 'update'])->name('floor-plans.update');
     Route::post('/floor-plans/{floorPlan}/read', [\App\Http\Controllers\FloorPlanController::class, 'read'])->name('floor-plans.read');
     Route::delete('/floor-plans/{floorPlan}', [\App\Http\Controllers\FloorPlanController::class, 'destroy'])->name('floor-plans.destroy');
+    Route::post('/floor-plans/{floorPlan}/pins', [\App\Http\Controllers\PlanPinController::class, 'store'])->name('plan-pins.store');
+    Route::patch('/plan-pins/{planPin}', [\App\Http\Controllers\PlanPinController::class, 'update'])->name('plan-pins.update');
+    Route::delete('/plan-pins/{planPin}', [\App\Http\Controllers\PlanPinController::class, 'destroy'])->name('plan-pins.destroy');
 
     // Zones: a project's parts (docs/plan-drawings.md, phase 1)
     Route::get('/zones', [\App\Http\Controllers\ZoneController::class, 'index'])->name('zones.index');
