@@ -26,3 +26,22 @@ Schedule::command('whatsapp:send-weekly-digest')
     ->weeklyOn(1, '08:00')
     ->onOneServer()
     ->withoutOverlapping();
+
+// Reminders before meetings, site visits, flights and timed to-dos.
+Schedule::command('reminders:send')
+    ->everyFiveMinutes()
+    ->onOneServer()
+    ->withoutOverlapping();
+
+// Each person's day, by email: 06:30 where people are (APP_DISPLAY_TIMEZONE).
+Schedule::command('digest:daily')
+    ->dailyAt('06:30')
+    ->timezone(config('app.display_timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
+
+// What people changed in their Google "Najenga" calendars, brought back.
+Schedule::command('google-calendar:pull')
+    ->everyTenMinutes()
+    ->onOneServer()
+    ->withoutOverlapping();

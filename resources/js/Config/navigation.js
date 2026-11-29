@@ -21,6 +21,13 @@ export const NAV_SECTIONS = [
         ],
     },
     {
+        title: 'Planning',
+        items: [
+            { name: 'To-dos', href: route('tasks.index'), icon: 'fa-list-check' },
+            { name: 'Calendar', href: route('calendar.index'), icon: 'fa-calendar-days' },
+        ],
+    },
+    {
         title: 'Site records',
         items: [
             { name: 'Photos', href: route('photos'), icon: 'fa-images' },

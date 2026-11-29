@@ -55,6 +55,13 @@ class User extends Authenticatable implements PasskeyUser
         'activity_notifications' => true,
         // The weekly email summing up what came in on WhatsApp.
         'weekly_digest' => true,
+        // Emails when something needs you: a to-do assigned to you, a
+        // mention, a meeting invite, a receipt of yours rejected.
+        'email_updates' => true,
+        // Emails before flights, meetings and to-dos that are due.
+        'email_reminders' => true,
+        // A morning email: what's due today, overdue, and on your calendar.
+        'daily_digest' => true,
     ];
 
     /** One preference, or its default. */
@@ -166,5 +173,11 @@ class User extends Authenticatable implements PasskeyUser
     public function projects(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
         return $this->belongsToMany(Project::class)->withPivot('role')->withTimestamps();
+    }
+
+    /** Their Google Calendar connection, when they made one. */
+    public function googleCalendar(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(GoogleCalendarAccount::class);
     }
 }

@@ -97,6 +97,10 @@ class DocumentController extends Controller
                         $document->update(['file_path' => $relativePath]);
                     }
 
+                    if (\App\Jobs\DetectTasksInDocument::readable($document->mime_type, $document->original_name)) {
+                        \App\Jobs\DetectTasksInDocument::dispatch($document);
+                    }
+
                     $uploadedDocuments[] = $document->fresh();
                 } catch (\Exception $e) {
                     $errors[] = ['index' => $index, 'file' => $file->getClientOriginalName(), 'error' => $e->getMessage()];

@@ -16,6 +16,7 @@ class AnalyzeBulkReceiptRequest extends FormRequest
         return [
             'receipts'   => 'required|array|max:20',
             'receipts.*' => 'required|file|mimes:jpg,jpeg,png,pdf|max:102400',
+            'project_id' => 'nullable|integer',
         ];
     }
 }

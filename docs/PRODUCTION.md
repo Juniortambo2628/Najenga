@@ -54,6 +54,13 @@ QUEUE_CONNECTION=sync        # flip to database AND set queue: true in deploy.ym
 `CACHE_STORE`/`SESSION_DRIVER` are `file` (shared/storage); Redis is not
 installed on the VPS — add it first if you switch these.
 
+## To-dos, calendar, reminders and Google Calendar
+
+The scheduler above runs `reminders:send` (every 5 minutes), `digest:daily`
+(06:30) and `google-calendar:pull` (every 10 minutes). Email must work, and
+Google Calendar sync needs `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in
+`PROD_ENV`. Step by step: [setup-planning-and-reminders.md](setup-planning-and-reminders.md).
+
 ## Error alerting (optional)
 
 Zero-install: pipe errors to Slack via an incoming webhook.

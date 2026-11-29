@@ -49,4 +49,14 @@ return [
         'test_mode' => filter_var(env('NAJENGA_WHATSAPP_TEST_MODE', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
+
+    // Google Calendar sync (Settings → Google Calendar). An OAuth client of
+    // type "Web application" with the Calendar API on; its redirect URI is
+    // APP_URL/settings/google/callback.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'calendar_redirect' => env('GOOGLE_CALENDAR_REDIRECT_URI'),
+    ],
+
 ];

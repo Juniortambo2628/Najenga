@@ -1,13 +1,17 @@
 import ResourceFormPage from '@/Components/ResourceFormPage';
 import FormActions from '@/Components/FormActions';
 import SelectInput from '@/Components/SelectInput';
+import TextArea from '@/Components/TextArea';
+import InputLabel from '@/Components/InputLabel';
+import InputError from '@/Components/InputError';
 import { useForm, router } from '@inertiajs/react';
 import useUnsavedChangesGuard from '@/Hooks/useUnsavedChangesGuard';
 
 export default function Edit({ receipt }) {
-    const { data, setData, patch, processing, isDirty } = useForm({
+    const { data, setData, patch, processing, isDirty, errors } = useForm({
         verification_status: receipt.verification_status || 'pending',
         needs_verification: receipt.needs_verification || false,
+        rejection_reason: receipt.rejection_reason || '',
     });
 
     useUnsavedChangesGuard(isDirty);
@@ -41,6 +45,23 @@ export default function Edit({ receipt }) {
                         <option value="auto_verified">Auto Verified</option>
                     </SelectInput>
                 </div>
+
+                {data.verification_status === 'rejected' && (
+                    <div>
+                        <InputLabel htmlFor="receipts-edit-rejection-reason" value="Why is it rejected?" />
+                        <TextArea
+                            id="receipts-edit-rejection-reason"
+                            rows={3}
+                            value={data.rejection_reason}
+                            onChange={(e) => setData('rejection_reason', e.target.value)}
+                            aria-invalid={!!errors.rejection_reason}
+                            aria-describedby={errors.rejection_reason ? 'receipts-edit-rejection-reason-error' : undefined}
+                            placeholder="Whoever uploaded it is told why"
+                            className="mt-1 block w-full"
+                        />
+                        <InputError id="receipts-edit-rejection-reason-error" message={errors.rejection_reason} className="mt-1" />
+                    </div>
+                )}
 
                 <div className="flex items-center gap-2">
                     <input

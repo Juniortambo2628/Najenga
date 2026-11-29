@@ -17,7 +17,11 @@ use App\Services\ReceiptParser;
 use App\Services\ReceiptProcessingService;
 use App\Services\Receipts\ReceiptReader;
 use App\Traits\HasProjectScope;
+use App\Notifications\ReceiptRejectedNotification;
+use App\Services\Receipts\ReceiptChecks;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 class ReceiptController extends Controller
@@ -28,6 +32,7 @@ class ReceiptController extends Controller
         protected ReceiptParser $parser,
         protected ReceiptProcessingService $receipts,
         protected ReceiptReader $reader,
+        protected ReceiptChecks $checks,
     ) {
     }
 
@@ -40,10 +45,17 @@ class ReceiptController extends Controller
 
     public function index()
     {
-        $receipts = \App\Models\Receipt::whereHas('expense', fn ($q) => $q->visibleTo(auth()->user()))->orderBy('created_at', 'desc')->get();
+        $receipts = \App\Models\Receipt::whereHas('expense', fn ($q) => $q->visibleTo(auth()->user()))
+            ->with('expense:id,user_id,project_id,title,amount,expense_date,recipient,reference_number')
+            ->orderBy('created_at', 'desc')
+            ->get();
+        $checks = $this->checks->checkMany($receipts);
 
         return \App\Http\Page::render('Receipts/Index', [
-            'receipts' => $receipts,
+            'receipts' => $receipts->map(fn ($receipt) => $receipt->setAttribute('checks', [
+                'problems' => $checks[$receipt->id]['problems'] ?? [],
+                'duplicates' => count($checks[$receipt->id]['duplicates'] ?? []),
+            ])->unsetRelation('expense')),
         ]);
     }
 
@@ -52,7 +64,7 @@ class ReceiptController extends Controller
         try {
             $uploaded = $request->file('receipt');
             $path = $uploaded->store('temp_receipts', 'local');
-            $result = $this->readUpload($path);
+            $result = $this->readUpload($path, $uploaded->getClientOriginalName(), $request->integer('project_id') ?: null);
 
             if (!$result['success']) {
                 return response()->json([
@@ -79,7 +91,7 @@ class ReceiptController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function readUpload(string $path): array
+    private function readUpload(string $path, ?string $name = null, ?int $projectId = null): array
     {
         $ocr = $this->ocr->extractText(Storage::disk('local')->path($path));
         if (!($ocr['success'] ?? false)) {
@@ -91,6 +103,18 @@ class ReceiptController extends Controller
 
         $expenses = [];
         foreach ($reading['expenses'] as $i => $expense) {
+            $tempPath = $i === 0 ? $path : $this->copyUpload($path, $i);
+            // What the reader found, kept on the server: what the receipt says
+            // stays apart from whatever is typed into the form before saving.
+            Cache::put(self::readingKey($tempPath), [
+                'amount'           => $expense['amount'],
+                'reference_number' => $expense['reference_number'],
+                'date'             => $expense['date'],
+                'recipient'        => $expense['recipient'],
+                'needs_check'      => (bool) $expense['needs_check'],
+                'source'           => $expense['source'],
+                'confidence'       => $ocr['confidence'] ?? null,
+            ], now()->addDay());
             $expenses[] = [
                 'title'            => $expense['title'],
                 'amount'           => $expense['amount'],
@@ -105,11 +129,22 @@ class ReceiptController extends Controller
                 'phone'            => $expense['phone'] ?? null,
                 'source'           => $expense['source'],
                 'needs_check'      => $expense['needs_check'],
-                'temp_path'        => $i === 0 ? $path : $this->copyUpload($path, $i),
+                'temp_path'        => $tempPath,
             ];
         }
 
         $first = $reading['expenses'][0] ?? null;
+
+        // Flights to catch, a quotation's last day, an invoice to pay: waiting
+        // on the to-do list as suggestions, and shown beside this file.
+        $suggestions = app(\App\Services\Tasks\TaskSuggester::class)->suggest(
+            $text,
+            $reading,
+            Auth::user(),
+            $projectId && $this->getEditableProjects()->contains(fn (array $p) => (int) $p['id'] === $projectId) ? $projectId : null,
+            null,
+            $name,
+        );
 
         return [
             'success'    => true,
@@ -132,6 +167,7 @@ class ReceiptController extends Controller
                 'purpose'          => $first['purpose'],
             ] : $this->parser->parse($text),
             'temp_path'  => $path,
+            'suggestions' => $suggestions->map(fn ($s) => collect($s->toArray())->only(['id', 'kind', 'title', 'notes', 'due_on', 'due_time', 'as_event', 'location', 'project_id']))->values(),
         ];
     }
 
@@ -198,7 +234,7 @@ class ReceiptController extends Controller
         foreach ($files as $index => $uploaded) {
             try {
                 $path = $uploaded->store('temp_receipts', 'local');
-                $result = $this->readUpload($path);
+                $result = $this->readUpload($path, $uploaded->getClientOriginalName(), $request->integer('project_id') ?: null);
                 $results[] = ['index' => $index, 'filename' => $uploaded->getClientOriginalName()] + ($result['success'] ? $result : [
                     'success'   => false,
                     'message'   => $result['message'],
@@ -272,7 +308,7 @@ class ReceiptController extends Controller
                         $expenseData['ocr_source'] ?? 'local-tesseract',
                         $this->receipts->readReceipt($tempPath),
                     );
-                    $this->saveReceiptExpenseData($matchedExpense, $expenseData, ! empty($expenseData['update_matched']));
+                    $this->saveReceiptExpenseData($matchedExpense, $expenseData, ! empty($expenseData['update_matched']), $tempPath);
                     $saved[] = ['index' => $index, 'expense' => $matchedExpense->fresh(), 'matched' => true];
                     continue;
                 }
@@ -305,7 +341,7 @@ class ReceiptController extends Controller
                     $expenseData['ocr_source'] ?? 'local-tesseract',
                     $ocr,
                 );
-                $this->saveReceiptExpenseData($expense, $expenseData, true);
+                $this->saveReceiptExpenseData($expense, $expenseData, true, $tempPath);
 
                 $saved[] = ['index' => $index, 'expense' => $expense->fresh(), 'matched' => false];
             } catch (\Exception $e) {
@@ -349,6 +385,7 @@ class ReceiptController extends Controller
                 $matchedExpense,
                 $this->expenseDetailsFromRequest($request),
                 $request->boolean('update_matched'),
+                $request->temp_path,
             );
 
             ActivityLogger::log('receipt.attached', sprintf('Attached a receipt to expense (#%d)', $matchedExpense->id), $matchedExpense);
@@ -439,11 +476,22 @@ class ReceiptController extends Controller
     {
         $this->authorize('view', $receipt);
 
-        $receipt->load('expense.project:id,name');
+        $receipt->load(['expense.project:id,name', 'reviewer:id,first_name,last_name']);
+
+        $review = null;
+        if (request()->boolean('review')) {
+            $waiting = $this->waitingForReview();
+            $review = [
+                'remaining' => $waiting->count(),
+                'position' => $waiting->search($receipt->id) === false ? null : $waiting->search($receipt->id) + 1,
+            ];
+        }
 
         return \App\Http\Page::render('Receipts/Show', [
             'receipt' => $receipt,
             'fileUrl' => $receipt->expense?->getFirstMediaUrl('receipt') ?: null,
+            'checks' => $this->checks->check($receipt),
+            'review' => $review,
         ]);
     }
 
@@ -460,17 +508,75 @@ class ReceiptController extends Controller
     {
         $this->authorize('update', $receipt);
 
-        $attributes = collect($request->validated())->except('update_matched')->all();
-        if (($attributes['verification_status'] ?? null) === 'verified') {
-            $attributes['needs_verification'] = false;
-        }
+        $attributes = collect($request->validated())->except(['update_matched', 'next', 'rejection_reason'])->all();
+        $status = $attributes['verification_status'];
+        $attributes['needs_verification'] = $status === 'pending' ? ($attributes['needs_verification'] ?? $receipt->needs_verification) : false;
+        $attributes['rejection_reason'] = $status === 'rejected' ? trim((string) $request->input('rejection_reason')) : null;
+        $attributes['reviewed_by'] = $status === 'pending' ? null : Auth::id();
+        $attributes['reviewed_at'] = $status === 'pending' ? null : now();
+        $wasRejected = $receipt->verification_status === 'rejected';
         $receipt->update($attributes);
 
         if ($receipt->verification_status === 'verified') {
             $this->applyReceiptDetailsToExpense($receipt);
         }
 
+        if ($status === 'rejected' && ! $wasRejected) {
+            $uploader = $receipt->expense?->user;
+            if ($uploader && $uploader->id !== Auth::id()) {
+                $uploader->notify(new ReceiptRejectedNotification($receipt, Auth::user()));
+            }
+            ActivityLogger::log('receipt.rejected', sprintf('Rejected receipt %s: %s', $receipt->original_name, $receipt->rejection_reason), $receipt);
+        } elseif ($status === 'verified') {
+            ActivityLogger::log('receipt.verified', sprintf('Verified receipt %s', $receipt->original_name), $receipt);
+        }
+
+        // From the review queue: straight on to the next receipt waiting.
+        if ($request->boolean('next')) {
+            return redirect()->route('receipts.review', ['after' => $receipt->id])->with('success', $status === 'rejected' ? 'Receipt rejected' : 'Receipt verified');
+        }
+
         return redirect()->back()->with('success', 'Receipt updated successfully');
+    }
+
+    /**
+     * The review queue: the next receipt waiting for a check that this person
+     * may check, oldest first, starting after the one just done.
+     */
+    public function review(Request $request)
+    {
+        $after = (int) $request->query('after', 0);
+        $waiting = $this->waitingForReview();
+        $next = $waiting->first(fn (int $id) => $id > $after)
+            ?? $waiting->first(fn (int $id) => $id < $after);
+
+        if (! $next) {
+            return redirect()->route('receipts.index')->with('success', 'All caught up: no receipts are waiting for a check.');
+        }
+
+        return redirect()->route('receipts.show', ['receipt' => $next, 'review' => 1]);
+    }
+
+    /**
+     * Ids of the receipts waiting for a check that the signed-in person may
+     * check, oldest first.
+     *
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    private function waitingForReview(): \Illuminate\Support\Collection
+    {
+        $user = Auth::user();
+
+        return \App\Models\Receipt::query()
+            ->where('verification_status', 'pending')
+            ->whereHas('expense', fn ($q) => $q->visibleTo($user))
+            ->with('expense')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn ($receipt) => $user->can('update', $receipt))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
     }
 
     /** Read the receipt again, with the current parser (and OCR, if it was never read). */
@@ -513,7 +619,7 @@ class ReceiptController extends Controller
             $request->input('ocr_source', 'local-tesseract'),
             $this->receipts->readReceipt($request->temp_path),
         );
-        $this->saveReceiptExpenseData($expense, $this->expenseDetailsFromRequest($request), true);
+        $this->saveReceiptExpenseData($expense, $this->expenseDetailsFromRequest($request), true, $request->temp_path);
 
         return $expense;
     }
@@ -552,31 +658,64 @@ class ReceiptController extends Controller
         ], fn ($value) => $value !== null && $value !== ''));
     }
 
-    /** Preserve corrected values and the user's consent for later verification. */
-    private function saveReceiptExpenseData(Expense $expense, array $data, bool $syncOnVerify): void
+    /**
+     * Preserve corrected values and the user's consent for later verification.
+     * The reader's own values (kept when the file was read) go in
+     * ocr_data._reading and the extracted columns, so the receipt can be
+     * checked against its expense; then it verifies itself if they agree.
+     */
+    private function saveReceiptExpenseData(Expense $expense, array $data, bool $syncOnVerify, ?string $tempPath = null): void
     {
         $receipt = $expense->receipt()->first();
         if (! $receipt) {
             return;
         }
 
+        $reading = $tempPath ? Cache::pull(self::readingKey($tempPath)) : null;
         $ocrData = is_array($receipt->ocr_data) ? $receipt->ocr_data : [];
+        $saved = [
+            'merchant' => $data['title'] ?? null,
+            'recipient' => $data['recipient'] ?? null,
+            'total' => $data['amount'] ?? null,
+            'date' => $data['expense_date'] ?? null,
+            'time' => $data['time'] ?? null,
+            'payment_method' => $data['payment_method'] ?? null,
+            'reference_number' => $data['reference_number'] ?? null,
+            'purpose' => $data['purpose'] ?? null,
+            '_sync_to_expense_on_verify' => $syncOnVerify,
+        ];
+
+        if (is_array($reading)) {
+            $reading['edited'] = (($reading['amount'] ?? null) !== null && abs((float) $reading['amount'] - (float) ($data['amount'] ?? 0)) >= 0.01)
+                || strtoupper(trim((string) ($reading['reference_number'] ?? ''))) !== strtoupper(trim((string) ($data['reference_number'] ?? '')))
+                || (($reading['date'] ?? null) && ($reading['date'] ?? null) !== ($data['expense_date'] ?? null));
+            $saved['_reading'] = $reading;
+        }
+
         $receipt->update([
-            'ocr_data' => array_merge($ocrData, [
-                'merchant' => $data['title'] ?? null,
-                'recipient' => $data['recipient'] ?? null,
-                'total' => $data['amount'] ?? null,
-                'date' => $data['expense_date'] ?? null,
-                'time' => $data['time'] ?? null,
-                'payment_method' => $data['payment_method'] ?? null,
-                'reference_number' => $data['reference_number'] ?? null,
-                'purpose' => $data['purpose'] ?? null,
-                '_sync_to_expense_on_verify' => $syncOnVerify,
-            ]),
-            'extracted_amount' => $data['amount'] ?? null,
-            'extracted_date' => $data['expense_date'] ?? null,
-            'extracted_merchant' => $data['title'] ?? $data['recipient'] ?? null,
-            'extracted_receipt_id' => $data['reference_number'] ?? null,
+            'ocr_data' => array_merge($ocrData, $saved),
+            'extracted_amount' => is_array($reading) ? $reading['amount'] : ($data['amount'] ?? null),
+            'extracted_date' => is_array($reading) ? $reading['date'] : ($data['expense_date'] ?? null),
+            'extracted_merchant' => is_array($reading) ? ($reading['recipient'] ?? $data['title'] ?? null) : ($data['title'] ?? $data['recipient'] ?? null),
+            'extracted_receipt_id' => is_array($reading) ? $reading['reference_number'] : ($data['reference_number'] ?? null),
+            'ocr_confidence' => $receipt->ocr_confidence ?? (is_array($reading) ? $this->asFraction($reading['confidence'] ?? null) : null),
         ]);
+
+        $this->checks->autoVerify($receipt->fresh(['expense']));
+    }
+
+    private function asFraction(mixed $confidence): ?float
+    {
+        if ($confidence === null || $confidence === '') {
+            return null;
+        }
+        $value = (float) $confidence;
+
+        return $value > 1 ? $value / 100 : $value;
+    }
+
+    private static function readingKey(string $tempPath): string
+    {
+        return 'receipt-reading:' . Auth::id() . ':' . sha1($tempPath);
     }
 }
