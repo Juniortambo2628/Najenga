@@ -124,4 +124,111 @@ class CheckpointsTest extends TestCase
 
         $this->assertModelMissing($checkpoint);
     }
+
+    public function test_a_measurement_outside_its_tolerance_needs_accepting_to_sign_off(): void
+    {
+        $this->actingAs($this->editor)->post("/timelines/{$this->milestone->id}/checkpoints", ['title' => 'Waste pipe from the corner', 'expected_mm' => 450])
+            ->assertSessionHasNoErrors();
+        $checkpoint = $this->milestone->checkpoints()->first();
+        $this->assertSame(\App\Models\MilestoneCheckpoint::DEFAULT_TOLERANCE_MM, $checkpoint->tolerance_mm);
+
+        $this->actingAs($this->editor)->post("/checkpoints/{$checkpoint->id}/complete", [])->assertSessionHasErrors('measured_mm');
+        $this->actingAs($this->editor)->post("/checkpoints/{$checkpoint->id}/complete", ['measured_mm' => 472])->assertSessionHas('error');
+
+        $checkpoint->refresh();
+        $this->assertSame(22, $checkpoint->deviationMm());
+        $this->assertTrue($checkpoint->outOfTolerance());
+
+        $this->actingAs($this->client)->post("/checkpoints/{$checkpoint->id}/sign-off")->assertSessionHas('error');
+        $this->assertNull($checkpoint->fresh()->signed_off_at);
+        $this->actingAs($this->client)->post("/checkpoints/{$checkpoint->id}/sign-off", ['accept_deviation' => true])->assertSessionHas('success');
+        $this->assertNotNull($checkpoint->fresh()->signed_off_at);
+    }
+
+    public function test_a_measurement_within_tolerance_signs_off_as_usual(): void
+    {
+        $checkpoint = $this->checkpoint(['expected_mm' => 450, 'tolerance_mm' => 10]);
+
+        $this->actingAs($this->editor)->post("/checkpoints/{$checkpoint->id}/complete", ['measured_mm' => 455])->assertSessionHas('success');
+        $this->assertFalse($checkpoint->fresh()->outOfTolerance());
+        $this->actingAs($this->client)->post("/checkpoints/{$checkpoint->id}/sign-off")->assertSessionHas('success');
+    }
+
+    public function test_checking_a_photo_runs_after_the_response_and_keeps_claudes_answer(): void
+    {
+        config(['services.anthropic.key' => 'sk-test']);
+        \Illuminate\Support\Facades\Bus::fake();
+        $photo = Photo::factory()->create(['project_id' => $this->project->id]);
+        $checkpoint = $this->checkpoint(['photo_id' => $photo->id, 'done_at' => now()]);
+
+        $this->actingAs($this->viewer)->post("/checkpoints/{$checkpoint->id}/check-photo")->assertForbidden();
+        $this->actingAs($this->client)->post("/checkpoints/{$checkpoint->id}/check-photo")->assertSessionHas('success');
+        $this->assertSame('checking', $checkpoint->fresh()->photo_check_status);
+        \Illuminate\Support\Facades\Bus::assertDispatchedAfterResponse(\App\Jobs\CheckCheckpointPhoto::class);
+    }
+
+    public function test_without_a_key_or_a_photo_there_is_nothing_to_check(): void
+    {
+        config(['services.anthropic.key' => null]);
+        $checkpoint = $this->checkpoint();
+        $this->actingAs($this->editor)->post("/checkpoints/{$checkpoint->id}/check-photo")->assertSessionHas('error');
+
+        config(['services.anthropic.key' => 'sk-test']);
+        $this->actingAs($this->editor)->post("/checkpoints/{$checkpoint->id}/check-photo")->assertSessionHas('error', 'This checkpoint has no photo to check.');
+    }
+
+    public function test_the_job_keeps_the_verdict_or_why_it_failed(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $photo = Photo::factory()->create(['project_id' => $this->project->id]);
+        $photo->addMedia(\Illuminate\Http\UploadedFile::fake()->image('pipe.jpg', 800, 600))->toMediaCollection('photos', 'public');
+        $checkpoint = $this->checkpoint(['photo_id' => $photo->id, 'expected_mm' => 450, 'measured_mm' => 452, 'photo_check_status' => 'checking']);
+
+        $checker = new class extends \App\Services\Checkpoints\CheckpointPhotoChecker {
+            public array $seen = [];
+
+            public function check(\App\Models\MilestoneCheckpoint $checkpoint, string $image, string $mediaType): array
+            {
+                $this->seen = [$mediaType, strlen($image) > 0];
+
+                return ['verdict' => 'doubt', 'note' => 'Only two sockets are visible; the checkpoint asks for three.'];
+            }
+        };
+        (new \App\Jobs\CheckCheckpointPhoto($checkpoint))->handle($checker);
+
+        $checkpoint->refresh();
+        $this->assertSame('checked', $checkpoint->photo_check_status);
+        $this->assertSame('doubt', $checkpoint->photo_check_verdict);
+        $this->assertStringStartsWith('image/', $checker->seen[0]);
+
+        $failing = new class extends \App\Services\Checkpoints\CheckpointPhotoChecker {
+            public function check(\App\Models\MilestoneCheckpoint $checkpoint, string $image, string $mediaType): array
+            {
+                throw new \RuntimeException('Claude is busy right now. Try again in a minute.');
+            }
+        };
+        (new \App\Jobs\CheckCheckpointPhoto($checkpoint))->handle($failing);
+        $this->assertSame('failed', $checkpoint->fresh()->photo_check_status);
+    }
+
+    public function test_the_prompt_carries_the_checkpoint_and_its_measurement(): void
+    {
+        $checkpoint = $this->checkpoint(['title' => 'Three sockets on the island', 'expected_mm' => 450, 'tolerance_mm' => 5, 'measured_mm' => 452]);
+        $prompt = \App\Services\Checkpoints\CheckpointPhotoChecker::prompt($checkpoint);
+
+        $this->assertStringContainsString('"Three sockets on the island"', $prompt);
+        $this->assertStringContainsString('450 mm (within 5 mm)', $prompt);
+        $this->assertStringContainsString('measured 452 mm', $prompt);
+    }
+
+    public function test_marking_done_again_clears_the_old_photo_check(): void
+    {
+        $photo = Photo::factory()->create(['project_id' => $this->project->id]);
+        $checkpoint = $this->checkpoint(['photo_check_status' => 'checked', 'photo_check_verdict' => 'looks_right', 'photo_check_note' => 'Fine']);
+
+        $this->actingAs($this->editor)->post("/checkpoints/{$checkpoint->id}/complete", ['photo_id' => $photo->id]);
+
+        $this->assertSame('idle', $checkpoint->fresh()->photo_check_status);
+        $this->assertNull($checkpoint->fresh()->photo_check_verdict);
+    }
 }

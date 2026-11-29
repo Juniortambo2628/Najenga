@@ -26,6 +26,7 @@ export const NAV_SECTIONS = [
     items: [
       { key: 'tasks', path: '/tasks', label: 'To-dos', icon: fa('fa-list-check') },
       { key: 'calendar', path: '/calendar', label: 'Calendar', icon: fa('fa-calendar-days') },
+      { key: 'reports', path: '/reports', label: 'Weekly Reports', icon: fa('fa-newspaper') },
     ],
   },
   {

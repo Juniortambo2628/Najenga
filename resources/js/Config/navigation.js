@@ -26,6 +26,7 @@ export const NAV_SECTIONS = [
         items: [
             { name: 'To-dos', href: route('tasks.index'), icon: 'fa-list-check' },
             { name: 'Calendar', href: route('calendar.index'), icon: 'fa-calendar-days' },
+            { name: 'Weekly Reports', href: route('reports.index'), icon: 'fa-newspaper' },
         ],
     },
     {

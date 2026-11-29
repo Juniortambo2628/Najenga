@@ -18,7 +18,7 @@ vi.mock('@/Layouts/AuthenticatedLayout', () => ({ default: ({ children }) => <di
 
 import ZonesIndex, { zoneTotals } from '../../../resources/js/Pages/Zones/Index';
 import ZoneShow from '../../../resources/js/Pages/Zones/Show';
-import TimelineShow from '../../../resources/js/Pages/Timeline/Show';
+import TimelineShow, { measurementLine } from '../../../resources/js/Pages/Timeline/Show';
 import { checkpointProgress, progressLabel } from '../../../resources/js/Components/ZoneCard';
 import { setActiveProjectId } from '../../../resources/js/Utils/activeProject';
 
@@ -127,5 +127,37 @@ describe('Milestone checkpoints', () => {
         render(<TimelineShow timeline={{ ...ready, payment: { ...ready.payment, blocker: 'Every checkpoint needs signing off first.' } }} checkpoints={[]} can={{ update: true, sign_off: false }} />);
         expect(screen.getByText('Every checkpoint needs signing off first.')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Release Payment' })).toBeNull();
+    });
+});
+
+describe('Measured against drawn, and the photo check', () => {
+    const timeline = { id: 2, title: 'First fix plumbing', status: 'in_progress', start_date: '2026-12-01', end_date: '2026-12-10', project_id: 5, project: { id: 5, name: 'Karen house' }, zone: null };
+
+    it('says how far a measurement is from the drawing', () => {
+        expect(measurementLine({ expected_mm: null })).toBeNull();
+        expect(measurementLine({ expected_mm: 450, tolerance_mm: 10, measured_mm: null }).text).toBe('Drawn 450 mm (within 10 mm), not measured yet');
+        expect(measurementLine({ expected_mm: 450, tolerance_mm: 10, measured_mm: 455, deviation_mm: 5, out_of_tolerance: false })).toEqual({ text: 'Drawn 450 mm (within 10 mm), measured 455 mm (5 mm off, within)', off: false });
+        expect(measurementLine({ expected_mm: 450, tolerance_mm: 10, measured_mm: 472, deviation_mm: 22, out_of_tolerance: true })).toEqual({ text: 'Drawn 450 mm (within 10 mm), measured 472 mm: 22 mm off', off: true });
+    });
+
+    it('shows Claude\'s doubt beside the photo, and offers the check', () => {
+        const checkpoints = [{
+            id: 11, title: 'Three sockets on the island', requires_photo: true, state: 'done', done_by: 'Joseph', done_at: '2026-12-02T10:00:00Z',
+            photo: { id: 4, title: 'Island', thumb_url: '/t/4.jpg' },
+            expected_mm: null, photo_check: { status: 'checked', verdict: 'doubt', note: 'Only two sockets are visible.' },
+        }];
+        render(<TimelineShow timeline={timeline} checkpoints={checkpoints} can={{ update: false, sign_off: true, check_photo: true }} />);
+        expect(screen.getByText('Something in the photo may not match')).toBeInTheDocument();
+        expect(screen.getByText('Only two sockets are visible.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Check the photo again/ })).toBeInTheDocument();
+    });
+
+    it('asks for the measurement when marking done', () => {
+        const checkpoints = [{ id: 12, title: 'Waste pipe from the corner', requires_photo: false, state: 'pending', expected_mm: 450, tolerance_mm: 10, measured_mm: null, photo_check: { status: 'idle' } }];
+        render(<TimelineShow timeline={timeline} checkpoints={checkpoints} photos={[]} can={{ update: true, sign_off: false, check_photo: false }} />);
+        expect(screen.getByText('Drawn 450 mm (within 10 mm), not measured yet')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Mark Done' }));
+        expect(screen.getByLabelText('Measured (mm)')).toBeInTheDocument();
+        expect(screen.getByLabelText('Drawn (mm)')).toBeInTheDocument();
     });
 });

@@ -138,6 +138,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/checkpoints/{checkpoint}/complete', [\App\Http\Controllers\CheckpointController::class, 'complete'])->name('checkpoints.complete');
     Route::post('/checkpoints/{checkpoint}/reopen', [\App\Http\Controllers\CheckpointController::class, 'reopen'])->name('checkpoints.reopen');
     Route::post('/checkpoints/{checkpoint}/sign-off', [\App\Http\Controllers\CheckpointController::class, 'signOff'])->name('checkpoints.sign-off');
+    Route::post('/checkpoints/{checkpoint}/check-photo', [\App\Http\Controllers\CheckpointController::class, 'checkPhoto'])->name('checkpoints.check-photo');
     Route::delete('/checkpoints/{checkpoint}', [\App\Http\Controllers\CheckpointController::class, 'destroy'])->name('checkpoints.destroy');
 
     // A milestone's stage payment, released by the client (step 1.7)
@@ -154,6 +155,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/floor-plans/{floorPlan}/pins', [\App\Http\Controllers\PlanPinController::class, 'store'])->name('plan-pins.store');
     Route::patch('/plan-pins/{planPin}', [\App\Http\Controllers\PlanPinController::class, 'update'])->name('plan-pins.update');
     Route::delete('/plan-pins/{planPin}', [\App\Http\Controllers\PlanPinController::class, 'destroy'])->name('plan-pins.destroy');
+
+    // Weekly reports (docs/plan-drawings.md, step 4.3)
+    Route::get('/reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
+    Route::post('/reports', [\App\Http\Controllers\ReportController::class, 'store'])->name('reports.store');
+    Route::get('/reports/{report}', [\App\Http\Controllers\ReportController::class, 'show'])->name('reports.show');
+    Route::post('/reports/{report}/send', [\App\Http\Controllers\ReportController::class, 'send'])->name('reports.send');
 
     // Zones: a project's parts (docs/plan-drawings.md, phase 1)
     Route::get('/zones', [\App\Http\Controllers\ZoneController::class, 'index'])->name('zones.index');

@@ -2,10 +2,7 @@
 
 namespace App\Services\FloorPlans;
 
-use Anthropic\Client;
-use Anthropic\Core\Exceptions\APIConnectionException;
-use Anthropic\Core\Exceptions\APIStatusException;
-use Anthropic\Core\Exceptions\RateLimitException;
+use App\Services\Claude\Claude;
 use RuntimeException;
 
 /**
@@ -32,9 +29,14 @@ class FloorPlanReader
         the building's plot. If the image is not a floor plan, return no rooms.
         TXT;
 
+    public function __construct(private ?Claude $claude = null)
+    {
+        $this->claude ??= new Claude;
+    }
+
     public function available(): bool
     {
-        return filled(config('services.anthropic.key'));
+        return $this->claude->available();
     }
 
     /**
@@ -46,43 +48,8 @@ class FloorPlanReader
             throw new RuntimeException('Reading plans needs an Anthropic API key on the server (ANTHROPIC_API_KEY).');
         }
 
-        $client = new Client(apiKey: config('services.anthropic.key'));
-
-        try {
-            $message = $client->beta->messages->create(
-                model: config('services.anthropic.model'),
-                maxTokens: 16000,
-                betas: ['server-side-fallback-2026-07-01'],
-                fallbacks: 'default',
-                outputConfig: ['effort' => 'medium', 'format' => ['type' => 'json_schema', 'schema' => self::schema()]],
-                messages: [[
-                    'role' => 'user',
-                    'content' => [
-                        ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => base64_encode($image)]],
-                        ['type' => 'text', 'text' => self::PROMPT],
-                    ],
-                ]],
-            );
-        } catch (RateLimitException) {
-            throw new RuntimeException('Claude is busy right now. Try again in a minute.');
-        } catch (APIStatusException $e) {
-            throw new RuntimeException("Claude couldn't read the plan ({$e->getMessage()}).");
-        } catch (APIConnectionException) {
-            throw new RuntimeException("Couldn't reach Claude. Try again in a minute.");
-        }
-
-        if ($message->stopReason === 'refusal') {
-            throw new RuntimeException('Claude declined to read this image.');
-        }
-
-        $json = null;
-        foreach ($message->content as $block) {
-            if ($block->type === 'text') {
-                $json = $block->text;
-            }
-        }
-        $data = $json !== null ? json_decode($json, true) : null;
-        if (! is_array($data) || ! is_array($data['rooms'] ?? null)) {
+        $data = $this->claude->askAboutImage($image, $mediaType, self::PROMPT, self::schema());
+        if (! is_array($data['rooms'] ?? null)) {
             throw new RuntimeException("Claude's answer couldn't be read. Try again, or draw the rooms by hand.");
         }
 

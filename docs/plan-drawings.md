@@ -52,21 +52,20 @@ Needs: `ANTHROPIC_API_KEY` on the server for Claude to read plans (`config/servi
 
 | Step | What | Status |
 |---|---|---|
-| 3.1 | **The plan in 3D** (`/floor-plans/{plan}/3d`, three.js, loaded with that page only): the plan on the ground, each room's walls standing on its outline, and pins above them. Drag to turn, scroll or pinch to zoom, click a room to pick it. The plan's size in metres comes from the rooms with an area (the middle answer), else 15 m across. | This PR |
-| 3.2 | **Time slider**: from the project's start to its end (or today, whichever is later), with Play. On each day a room's walls rise with its zone's checkpoints signed off by then (else its milestones completed by their end date), coloured as on the 2D map; pins appear on the day they were made. The side panel lists each zone's progress on that day. | This PR |
+| 3.1 | **The plan in 3D** (`/floor-plans/{plan}/3d`, three.js, loaded with that page only): the plan on the ground, each room's walls standing on its outline, and pins above them. Drag to turn, scroll or pinch to zoom, click a room to pick it. The plan's size in metres comes from the rooms with an area (the middle answer), else 15 m across. | Done (#111) |
+| 3.2 | **Time slider**: from the project's start to its end (or today, whichever is later), with Play. On each day a room's walls rise with its zone's checkpoints signed off by then (else its milestones completed by their end date), coloured as on the 2D map; pins appear on the day they were made. The side panel lists each zone's progress on that day. | Done (#111) |
 | 3.3 | Several floors stacked; doors and windows from the plan. | Later, if asked |
 
 Not photoreal. It updates itself from the records every day.
 
 ## Phase 4: help from Claude, and the premium service
 
-- **Checkpoint check**: Claude compares a checkpoint's photo with what the
-  checkpoint asks ("three sockets on this wall?") and flags doubts. A person
-  still signs off.
-- **Measured against drawn**: a measurement entered at a checkpoint, flagged
-  when outside a tolerance of the plan's.
-- **Weekly report per zone**: written from the week's photos, spending and
-  milestones; sent as a link or on WhatsApp.
+| Step | What | Status |
+|---|---|---|
+| 4.1 | **Measured against drawn**: a checkpoint can carry the drawn measurement and a tolerance (10 mm unless set). Marking it done asks for what was measured; outside the tolerance it is flagged, and the client signs it off only by accepting it as built. | This PR |
+| 4.2 | **Photo check**: Claude looks at a checkpoint's photo against what the checkpoint asks (and its measurement) and says it looks right, raises a doubt, or can't tell, in a sentence or two for the homeowner. Run on request, after the response; shown beside the photo. A person still signs off. A new photo or measurement clears it. | This PR |
+| 4.3 | **Weekly report** (`/reports`, `weekly_reports`): the week's facts per zone, worked out from the records (spending, photos, checkpoints done and signed off, measurements outside tolerance, milestones finished and next week, issues pinned, resolved and open); Claude writes them up for the homeowner, adding nothing the facts don't say (after the response; without a key the report is the facts). Sent to everyone on the project: in the app, by email, and on WhatsApp to those who wrote to the business in the last 24 hours. A WhatsApp template for reports (to reach people outside that window) needs approving in Meta first. | This PR |
+
 - **Blender walkthroughs** stay a service OKJTech sells.
 - Not planned: catching a wall 5 cm out from phone photos. That needs a laser
   or LiDAR scan.
