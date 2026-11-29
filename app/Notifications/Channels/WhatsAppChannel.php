@@ -47,6 +47,11 @@ class WhatsAppChannel
             return $this->whatsapp->send($to, $message['text']);
         }
 
+        // A message with no template fields goes only inside the window.
+        if (($message['params'] ?? null) === null) {
+            return false;
+        }
+
         $template = config('services.meta.whatsapp_reminder_template');
         if (! $template) {
             return false;

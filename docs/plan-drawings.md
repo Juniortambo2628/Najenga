@@ -64,7 +64,7 @@ Not photoreal. It updates itself from the records every day.
 |---|---|---|
 | 4.1 | **Measured against drawn**: a checkpoint can carry the drawn measurement and a tolerance (10 mm unless set). Marking it done asks for what was measured; outside the tolerance it is flagged, and the client signs it off only by accepting it as built. | This PR |
 | 4.2 | **Photo check**: Claude looks at a checkpoint's photo against what the checkpoint asks (and its measurement) and says it looks right, raises a doubt, or can't tell, in a sentence or two for the homeowner. Run on request, after the response; shown beside the photo. A person still signs off. A new photo or measurement clears it. | This PR |
-| 4.3 | **Weekly report per zone**: written from the week's photos, spending, checkpoints and pins; sent as a link or on WhatsApp. | Next |
+| 4.3 | **Weekly report** (`/reports`, `weekly_reports`): the week's facts per zone, worked out from the records (spending, photos, checkpoints done and signed off, measurements outside tolerance, milestones finished and next week, issues pinned, resolved and open); Claude writes them up for the homeowner, adding nothing the facts don't say (after the response; without a key the report is the facts). Sent to everyone on the project: in the app, by email, and on WhatsApp to those who wrote to the business in the last 24 hours. A WhatsApp template for reports (to reach people outside that window) needs approving in Meta first. | This PR |
 
 - **Blender walkthroughs** stay a service OKJTech sells.
 - Not planned: catching a wall 5 cm out from phone photos. That needs a laser

@@ -156,6 +156,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/plan-pins/{planPin}', [\App\Http\Controllers\PlanPinController::class, 'update'])->name('plan-pins.update');
     Route::delete('/plan-pins/{planPin}', [\App\Http\Controllers\PlanPinController::class, 'destroy'])->name('plan-pins.destroy');
 
+    // Weekly reports (docs/plan-drawings.md, step 4.3)
+    Route::get('/reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
+    Route::post('/reports', [\App\Http\Controllers\ReportController::class, 'store'])->name('reports.store');
+    Route::get('/reports/{report}', [\App\Http\Controllers\ReportController::class, 'show'])->name('reports.show');
+    Route::post('/reports/{report}/send', [\App\Http\Controllers\ReportController::class, 'send'])->name('reports.send');
+
     // Zones: a project's parts (docs/plan-drawings.md, phase 1)
     Route::get('/zones', [\App\Http\Controllers\ZoneController::class, 'index'])->name('zones.index');
     Route::post('/zones', [\App\Http\Controllers\ZoneController::class, 'store'])->name('zones.store');

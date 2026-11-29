@@ -21,11 +21,30 @@ class Claude
     }
 
     /**
+     * Ask in words; the answer is JSON matching `$schema`, decoded.
+     *
+     * @throws RuntimeException with a message a person can read
+     */
+    public function ask(string $prompt, array $schema, string $effort = 'medium'): array
+    {
+        return $this->send([['type' => 'text', 'text' => $prompt]], $schema, $effort);
+    }
+
+    /**
      * Ask about one image; the answer is JSON matching `$schema`, decoded.
      *
      * @throws RuntimeException with a message a person can read
      */
     public function askAboutImage(string $image, string $mediaType, string $prompt, array $schema, string $effort = 'medium'): array
+    {
+        return $this->send([
+            ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => base64_encode($image)]],
+            ['type' => 'text', 'text' => $prompt],
+        ], $schema, $effort);
+    }
+
+    /** @param  list<array<string, mixed>>  $content  the user message's blocks */
+    private function send(array $content, array $schema, string $effort): array
     {
         if (! $this->available()) {
             throw new RuntimeException('This needs an Anthropic API key on the server (ANTHROPIC_API_KEY).');
@@ -40,13 +59,7 @@ class Claude
                 betas: ['server-side-fallback-2026-07-01'],
                 fallbacks: 'default',
                 outputConfig: ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => $schema]],
-                messages: [[
-                    'role' => 'user',
-                    'content' => [
-                        ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => base64_encode($image)]],
-                        ['type' => 'text', 'text' => $prompt],
-                    ],
-                ]],
+                messages: [['role' => 'user', 'content' => $content]],
             );
         } catch (RateLimitException) {
             throw new RuntimeException('Claude is busy right now. Try again in a minute.');
@@ -57,7 +70,7 @@ class Claude
         }
 
         if ($message->stopReason === 'refusal') {
-            throw new RuntimeException('Claude declined to look at this image.');
+            throw new RuntimeException('Claude declined to answer this.');
         }
 
         $json = null;
