@@ -6,6 +6,7 @@ use App\Http\Page;
 use App\Http\Requests\StoreZoneRequest;
 use App\Http\Requests\UpdateZoneRequest;
 use App\Models\FloorPlan;
+use App\Models\PlanPin;
 use App\Models\Project;
 use App\Models\ProjectTimeline;
 use App\Models\ProjectZone;
@@ -60,6 +61,10 @@ class ZoneController extends Controller
             'plan' => ($plan = FloorPlan::where('project_id', $zone->project_id)->get()
                 ->first(fn (FloorPlan $p) => collect($p->roomList())->contains('zone_id', $zone->id)))
                 ? FloorPlanController::present($plan) : null,
+            // Open pins only, as the map draws them.
+            'pins' => PlanPin::where('zone_id', $zone->id)->with(['photo', 'task', 'user'])->latest('id')->take(50)->get()
+                ->reject(fn (PlanPin $pin) => $pin->isResolved())->take(20)
+                ->map(fn (PlanPin $pin) => [...$pin->present(), 'floor_plan_id' => $pin->floor_plan_id])->values(),
             'planZones' => $plan ? ProjectZone::where('project_id', $zone->project_id)->withProgress()->get()->map->toSummary()->values() : [],
             'milestones' => $zone->milestones()
                 ->withCount(['checkpoints', 'checkpoints as checkpoints_signed_count' => fn ($q) => $q->whereNotNull('signed_off_at')])

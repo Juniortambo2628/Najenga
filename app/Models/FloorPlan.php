@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -44,6 +45,40 @@ class FloorPlan extends Model implements HasMedia
     public function document(): BelongsTo
     {
         return $this->belongsTo(Document::class);
+    }
+
+    public function pins(): HasMany
+    {
+        return $this->hasMany(PlanPin::class)->latest('id');
+    }
+
+    /** The room a point falls in (the last one drawn wins where rooms overlap), or null. */
+    public function roomAt(float $x, float $y): ?array
+    {
+        $found = null;
+        foreach ($this->roomList() as $room) {
+            if (self::inside($x, $y, $room['outline'] ?? [])) {
+                $found = $room;
+            }
+        }
+
+        return $found;
+    }
+
+    /** Whether a point is inside a polygon (ray casting). */
+    public static function inside(float $x, float $y, array $outline): bool
+    {
+        $in = false;
+        $n = count($outline);
+        for ($i = 0, $j = $n - 1; $i < $n; $j = $i++) {
+            [$xi, $yi] = $outline[$i];
+            [$xj, $yj] = $outline[$j];
+            if ((($yi > $y) !== ($yj > $y)) && ($x < ($xj - $xi) * ($y - $yi) / (($yj - $yi) ?: 1e-12) + $xi)) {
+                $in = ! $in;
+            }
+        }
+
+        return $in;
     }
 
     public function getImageUrlAttribute(): ?string
