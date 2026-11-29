@@ -8,7 +8,7 @@ import { zoneOptions } from '@/Config/schemas/zone';
  * and edit): the chosen project's zones, left out while it has none. The
  * schema forms use zoneField() for the same field.
  */
-export default function ZoneSelect({ id, zones = [], projectId, value, onChange, error, name = 'zone_id' }) {
+export default function ZoneSelect({ id, zones = [], projectId, value, onChange, error, disabled = false, name = 'zone_id' }) {
     const options = zoneOptions(zones, projectId);
     if (options.length === 0) return null;
 
@@ -23,6 +23,7 @@ export default function ZoneSelect({ id, zones = [], projectId, value, onChange,
                 value={value ?? ''}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder="No zone"
+                disabled={disabled}
                 className="mt-1 block w-full"
             >
                 {options.map((option) => (

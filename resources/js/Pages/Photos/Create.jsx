@@ -349,7 +349,7 @@ export default function Create({ projects = [], zones = [], uploadLimits = { max
                             </SelectInput>
                         </div>
 
-                        {!busy && <ZoneSelect id="photo-upload-zone-id" zones={zones} projectId={projectId} value={zoneId} onChange={setZoneId} />}
+                        <ZoneSelect id="photo-upload-zone-id" zones={zones} projectId={projectId} value={zoneId} onChange={setZoneId} disabled={busy} />
 
                         <div className="flex justify-end gap-3 pt-4">
                             {items.length > 0 && !busy && (

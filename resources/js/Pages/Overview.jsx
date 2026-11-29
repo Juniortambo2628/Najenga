@@ -125,7 +125,7 @@ function ProjectOverview({ project, onShare }) {
                     </dl>
                 </Section>
 
-                <Section icon="fa-border-all" title="Zones" href={route('zones.index')} linkLabel={zones.length ? 'All zones' : 'Add zones'}>
+                <Section icon="fa-border-all" title="Zones" href={route('zones.index')} linkLabel="All zones">
                     {zones.length === 0 ? (
                         <p className="text-sm text-white/50">No zones yet. Split the project into its parts (Kitchen, Garden) to follow each one.</p>
                     ) : (

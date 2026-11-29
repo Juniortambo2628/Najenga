@@ -77,7 +77,7 @@ export default function ZoneShow({ zone, milestones = [], photos = [], expenses 
                 }}
                 actions={[
                     can.update && { id: 'edit', label: 'Edit Zone', icon: 'fa-pen', onClick: () => setEditing(true), variant: 'primary' },
-                    can.update && { id: 'milestone', label: 'Add Milestone', icon: 'fa-flag', href: route('timeline.create') },
+                    can.update && { id: 'milestone', label: 'Add Milestone', icon: 'fa-flag', href: route('timeline.create', { zone: zone.id }) },
                     { id: 'project', label: 'Open Project', icon: 'fa-folder', href: route('projects.show', zone.project.id) },
                     can.update && { id: 'delete', label: 'Delete Zone', icon: 'fa-trash', variant: 'danger', onClick: () => remove.run() },
                 ].filter(Boolean)}
@@ -141,7 +141,7 @@ export default function ZoneShow({ zone, milestones = [], photos = [], expenses 
                             )}
                         </Section>
 
-                        <Section title="Documents" icon="fa-file-alt" href={route('documents')} linkLabel="All documents">
+                        <Section title="Latest documents" icon="fa-file-alt" href={route('documents')} linkLabel="All documents">
                             {documents.length === 0 ? (
                                 <p className="text-sm text-white/50">No documents in this zone yet.</p>
                             ) : (

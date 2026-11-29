@@ -30,70 +30,77 @@ export const CHECKPOINT_STATES = {
 
 /** Mark a checkpoint done: a photo of the project as evidence (required where it asks for one), and a note. */
 function CompleteModal({ checkpoint, photos, onClose }) {
-    const { data, setData, post, processing, errors } = useForm({ photo_id: '', note: '' });
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({ photo_id: '', note: '' });
+    const close = () => {
+        onClose();
+        reset();
+        clearErrors();
+    };
 
     const submit = (e) => {
         e.preventDefault();
-        post(route('checkpoints.complete', checkpoint.id), { preserveScroll: true, onSuccess: onClose });
+        post(route('checkpoints.complete', checkpoint.id), { preserveScroll: true, onSuccess: close });
     };
 
     return (
-        <Modal show onClose={onClose} maxWidth="2xl">
-            <div className="p-8">
-                <h2 className="text-xl font-bold text-white mb-6">Mark done: {checkpoint.title}</h2>
-                <form onSubmit={submit} className="space-y-5">
-                    <fieldset>
-                        <legend className="block text-sm font-medium text-gray-300">
-                            Photo {checkpoint.requires_photo ? '(needed)' : '(optional)'}
-                        </legend>
-                        {photos.length === 0 ? (
-                            <p className="mt-2 text-sm text-white/50">
-                                This project has no photos yet. <Link href={route('photos.create')} className="text-[#DC143C] hover:text-white">Upload one</Link>, then come back.
-                            </p>
-                        ) : (
-                            <div className="mt-2 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-6" role="radiogroup" aria-describedby={errors.photo_id ? 'checkpoint-photo-error' : undefined}>
-                                {photos.map((photo) => {
-                                    const chosen = String(data.photo_id) === String(photo.id);
-                                    return (
-                                        <button
-                                            key={photo.id}
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={chosen}
-                                            aria-label={photo.title || `Photo ${photo.id}`}
-                                            onClick={() => setData('photo_id', chosen ? '' : photo.id)}
-                                            className={`aspect-square overflow-hidden rounded-xl bg-white/5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${chosen ? 'ring-2 ring-[#DC143C]' : 'opacity-80 hover:opacity-100'}`}
-                                        >
-                                            {photo.thumb_url && <img loading="lazy" decoding="async" src={photo.thumb_url} alt="" className="h-full w-full object-cover" />}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
-                        <InputError id="checkpoint-photo-error" message={errors.photo_id} className="mt-1" />
-                    </fieldset>
-                    <div>
-                        <InputLabel htmlFor="checkpoint-note" value="Note" />
-                        <TextArea
-                            id="checkpoint-note"
-                            aria-invalid={!!errors.note}
-                            aria-describedby={errors.note ? 'checkpoint-note-error' : undefined}
-                            value={data.note}
-                            onChange={(e) => setData('note', e.target.value)}
-                            rows={2}
-                            placeholder="Measured 452 mm from the corner"
-                            className="mt-1 block w-full"
-                        />
-                        <InputError id="checkpoint-note-error" message={errors.note} className="mt-1" />
-                    </div>
-                    <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
-                        <Button variant="secondary" onClick={onClose} type="button">Cancel</Button>
-                        <Button type="submit" disabled={processing}>
-                            {processing ? 'Saving...' : 'Mark Done'}
-                        </Button>
-                    </div>
-                </form>
-            </div>
+        <Modal show={checkpoint !== null} onClose={close} maxWidth="lg">
+            {checkpoint && (
+                <div className="p-8">
+                    <h2 className="text-xl font-bold text-white mb-6">Mark done: {checkpoint.title}</h2>
+                    <form onSubmit={submit} className="space-y-5">
+                        <fieldset>
+                            <legend id="checkpoint-photo-label" className="block text-sm font-medium text-gray-300 mb-1.5">
+                                Photo {checkpoint.requires_photo ? '(needed)' : '(optional)'}
+                            </legend>
+                            {photos.length === 0 ? (
+                                <p className="mt-2 text-sm text-white/50">
+                                    This project has no photos yet. <Link href={route('photos.create')} className="text-[#DC143C] hover:text-white">Upload one</Link>, then come back.
+                                </p>
+                            ) : (
+                                <div className="mt-2 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5" role="radiogroup" aria-labelledby="checkpoint-photo-label" aria-describedby={errors.photo_id ? 'checkpoint-photo-error' : undefined}>
+                                    {photos.map((photo) => {
+                                        const chosen = String(data.photo_id) === String(photo.id);
+                                        return (
+                                            <button
+                                                key={photo.id}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={chosen}
+                                                aria-label={photo.title || `Photo ${photo.id}`}
+                                                onClick={() => setData('photo_id', chosen ? '' : photo.id)}
+                                                className={`aspect-square overflow-hidden rounded-xl bg-white/5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${chosen ? 'ring-2 ring-[#DC143C]' : 'opacity-80 hover:opacity-100'}`}
+                                            >
+                                                {photo.thumb_url && <img loading="lazy" decoding="async" src={photo.thumb_url} alt="" className="h-full w-full object-cover" />}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            <InputError id="checkpoint-photo-error" message={errors.photo_id} className="mt-1" />
+                        </fieldset>
+                        <div>
+                            <InputLabel htmlFor="checkpoint-note" value="Note" />
+                            <TextArea
+                                id="checkpoint-note"
+                                aria-invalid={!!errors.note}
+                                aria-describedby={errors.note ? 'checkpoint-note-error' : undefined}
+                                value={data.note}
+                                onChange={(e) => setData('note', e.target.value)}
+                                rows={2}
+                                placeholder="Measured 452 mm from the corner"
+                                className="mt-1 block w-full"
+                            />
+                            <InputError id="checkpoint-note-error" message={errors.note} className="mt-1" />
+                        </div>
+                        <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
+                            <Button variant="secondary" onClick={close} type="button">Cancel</Button>
+                            <Button type="submit" disabled={processing}>
+                                {processing ? 'Saving...' : 'Mark Done'}
+                            </Button>
+                        </div>
+                    </form>
+                </div>
+            )}
         </Modal>
     );
 }
@@ -263,7 +270,7 @@ export default function Show({ timeline, checkpoints = [], photos = [], can = {}
                 {can.update && <AddCheckpoint timelineId={timeline.id} />}
             </DetailPage>
 
-            {completing && <CompleteModal checkpoint={completing} photos={photos} onClose={() => setCompleting(null)} />}
+            <CompleteModal checkpoint={completing} photos={photos} onClose={() => setCompleting(null)} />
         </AuthenticatedLayout>
     );
 }

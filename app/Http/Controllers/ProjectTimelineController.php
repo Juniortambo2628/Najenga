@@ -35,6 +35,7 @@ class ProjectTimelineController extends Controller
         }
 
         return Page::render('Timeline', [
+            'zones' => $this->getEditableZones(),
             'timelines' => $timelines
                 ->with('zone:id,name')
                 ->withCount(['checkpoints', 'checkpoints as checkpoints_signed_count' => fn ($q) => $q->whereNotNull('signed_off_at')])
@@ -78,11 +79,16 @@ class ProjectTimelineController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
+        $zones = $this->getEditableZones();
+        // From a zone's page (?zone=ID): that zone and its project, picked.
+        $zone = $zones->firstWhere('id', $request->integer('zone'));
+
         return Page::render('Timeline/Create', [
             'projects' => $this->getEditableProjects(),
-            'zones' => $this->getEditableZones(),
+            'zones' => $zones,
+            'zone' => $zone ? ['id' => $zone->id, 'project_id' => $zone->project_id] : null,
         ]);
     }
 

@@ -10,6 +10,7 @@ import InputLabel from '@/Components/InputLabel';
 import InputError from '@/Components/InputError';
 import TextInput from '@/Components/TextInput';
 import SelectInput from '@/Components/SelectInput';
+import ZoneSelect from '@/Components/ZoneSelect';
 import useMultiSelect from '@/Hooks/useMultiSelect';
 import useBulkDelete from '@/Hooks/useBulkDelete';
 import useAction, { visit } from '@/Hooks/useAction';
@@ -143,7 +144,7 @@ function StatsBar({ expenses, photos, documents, milestones }) {
     );
 }
 
-export default function Timeline({ timelines = [], expenses = [], photos = [], documents = [], projects = [] }) {
+export default function Timeline({ timelines = [], expenses = [], photos = [], documents = [], projects = [], zones = [] }) {
     const [activeTab, setActiveTab] = useState('all');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingTimeline, setEditingTimeline] = useState(null);
@@ -155,6 +156,7 @@ export default function Timeline({ timelines = [], expenses = [], photos = [], d
         title: '',
         description: '',
         project_id: '',
+        zone_id: '',
         start_date: '',
         end_date: '',
         status: 'pending',
@@ -193,6 +195,7 @@ export default function Timeline({ timelines = [], expenses = [], photos = [], d
             title: timeline.title || '',
             description: timeline.description || '',
             project_id: timeline.project_id || '',
+            zone_id: timeline.zone_id || '',
             start_date: timeline.start_date || '',
             end_date: timeline.end_date || '',
             status: timeline.status || 'pending',
@@ -458,13 +461,21 @@ export default function Timeline({ timelines = [], expenses = [], photos = [], d
                         </div>
                         <div>
                             <InputLabel htmlFor="timeline-project-id" value="Project" />
-                            <SelectInput id="timeline-project-id" aria-invalid={!!errors.project_id} aria-describedby={errors.project_id ? 'timeline-project-id-error' : undefined} value={data.project_id} onChange={(e) => setData('project_id', e.target.value)} placeholder="Select a project" className="mt-1 block w-full">
+                            <SelectInput id="timeline-project-id" aria-invalid={!!errors.project_id} aria-describedby={errors.project_id ? 'timeline-project-id-error' : undefined} value={data.project_id} disabled placeholder="Select a project" className="mt-1 block w-full">
                                 {editableProjects(projects).map((p) => (
                                     <option key={p.id} value={p.id}>{p.name}</option>
                                 ))}
                             </SelectInput>
                             <InputError id="timeline-project-id-error" message={errors.project_id} className="mt-1" />
                         </div>
+                        <ZoneSelect
+                            id="timeline-zone-id"
+                            zones={zones}
+                            projectId={data.project_id}
+                            value={data.zone_id}
+                            onChange={(value) => setData('zone_id', value)}
+                            error={errors.zone_id}
+                        />
                         <div className="grid grid-cols-2 gap-4">
                             <div>
                                 <InputLabel htmlFor="timeline-start-date" value="Start Date" />

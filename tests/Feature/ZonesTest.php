@@ -166,4 +166,19 @@ class ZonesTest extends TestCase
         $this->assertModelMissing($zone);
         $this->assertNull($expense->fresh()->zone_id);
     }
+
+    public function test_adding_a_milestone_from_a_zone_picks_that_zone(): void
+    {
+        $zone = ProjectZone::factory()->create(['project_id' => $this->project->id]);
+        $elsewhere = ProjectZone::factory()->create();
+
+        $this->actingAs($this->owner)
+            ->getJson("/timeline/create?zone={$zone->id}", ['X-Kit-Page' => 'true'])
+            ->assertJsonPath('props.zone.id', $zone->id)
+            ->assertJsonPath('props.zone.project_id', $this->project->id);
+
+        $this->actingAs($this->owner)
+            ->getJson("/timeline/create?zone={$elsewhere->id}", ['X-Kit-Page' => 'true'])
+            ->assertJsonPath('props.zone', null);
+    }
 }
