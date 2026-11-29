@@ -57,6 +57,7 @@ class TaskDetector
         if (! in_array($kind, ['flight', 'payments', 'receipt'], true) && ! is_array($document)) {
             array_push($found, ...$this->events($text, $today));
             array_push($found, ...$this->deadlines($text, $today));
+            array_push($found, ...$this->tableRows($text, $today));
         }
 
         return $this->unique(array_values(array_filter($found)));
@@ -262,6 +263,62 @@ class TaskDetector
                 'notes' => $this->tidy($sentence),
                 'due_on' => $date,
                 'due_time' => $this->firstTime($sentence),
+                'as_event' => false,
+                'location' => null,
+            ];
+        }
+
+        return $found;
+    }
+
+    /**
+     * A table of things to do (a programme of works in Excel, a schedule in
+     * Word): rows "Task | Date", read as cells joined by " | ", under a header
+     * that names a due date. Each row with a date is a to-do; a meeting or
+     * site visit in it is found by events() already.
+     */
+    private function tableRows(string $text, CarbonImmutable $today): array
+    {
+        $found = [];
+        $dueColumn = null;
+
+        foreach (preg_split('/\R/', $text) as $line) {
+            if (! str_contains($line, ' | ')) {
+                $dueColumn = null;
+
+                continue;
+            }
+            $cells = array_map('trim', explode(' | ', $line));
+
+            // A header row: which column holds the date.
+            if ($dueColumn === null) {
+                foreach ($cells as $i => $cell) {
+                    if (preg_match('/^(?:due(?:\s*date)?|deadline|by\s*when|target(?:\s*date)?|completion(?:\s*date)?|finish(?:\s*date)?|end\s*date|date)$/i', $cell)) {
+                        $dueColumn = $i;
+                        break;
+                    }
+                }
+
+                continue;
+            }
+
+            $date = isset($cells[$dueColumn]) ? $this->firstDate($cells[$dueColumn], $today) : null;
+            $title = collect($cells)->except($dueColumn)->first(fn ($c) => preg_match_all('/\p{L}/u', $c) >= 4 && ! $this->firstDate($c, $today));
+            if (! $date || ! $title) {
+                continue;
+            }
+            foreach (array_keys(self::EVENT_WORDS) as $word) {
+                if (stripos($line, $word) !== false) {
+                    continue 2;
+                }
+            }
+
+            $found[] = [
+                'kind' => 'deadline',
+                'title' => mb_substr(ucfirst($this->tidy($title)), 0, 120),
+                'notes' => $this->tidy(implode(' · ', $cells)),
+                'due_on' => $date,
+                'due_time' => $this->firstTime($cells[$dueColumn]),
                 'as_event' => false,
                 'location' => null,
             ];

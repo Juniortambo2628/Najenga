@@ -62,6 +62,8 @@ class User extends Authenticatable implements PasskeyUser
         'email_reminders' => true,
         // A morning email: what's due today, overdue, and on your calendar.
         'daily_digest' => true,
+        // Reminders by WhatsApp too, once the number is verified.
+        'whatsapp_reminders' => true,
     ];
 
     /** One preference, or its default. */

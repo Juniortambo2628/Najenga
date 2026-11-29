@@ -106,6 +106,7 @@ class ProfileController extends Controller
             'email_updates' => ['sometimes', 'boolean'],
             'email_reminders' => ['sometimes', 'boolean'],
             'daily_digest' => ['sometimes', 'boolean'],
+            'whatsapp_reminders' => ['sometimes', 'boolean'],
         ]);
 
         $user = $request->user();

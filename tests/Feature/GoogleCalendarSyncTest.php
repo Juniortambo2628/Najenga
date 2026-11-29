@@ -244,4 +244,100 @@ class GoogleCalendarSyncTest extends TestCase
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'revoke') && $r['token'] === 'refresh');
         $this->assertSame(0, GoogleCalendarAccount::count());
     }
+
+    // ── To-dos ───────────────────────────────────────────────────────────
+
+    public function test_a_dated_to_do_goes_in_its_assignees_calendar(): void
+    {
+        $this->connect($this->editor);
+        Http::fake(['www.googleapis.com/calendar/v3/calendars/najenga-cal/events' => Http::response(['id' => 't-1', 'etag' => '"t1"'])]);
+
+        $this->actingAs($this->owner)->post('/tasks', [
+            'project_id' => $this->project->id, 'title' => 'Book the crane', 'due_on' => '2026-12-03', 'due_time' => '14:30', 'assignee_id' => $this->editor->id,
+        ])->assertSessionHasNoErrors();
+
+        $task = \App\Models\Task::sole();
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST'
+            && $r['summary'] === 'To-do: Book the crane'
+            && $r['start']['dateTime'] === '2026-12-03T14:30:00+03:00'
+            && $r['transparency'] === 'transparent'
+            && $r['extendedProperties']['private']['najenga_task_id'] === (string) $task->id);
+        $this->assertSame('t-1', \App\Models\GoogleTaskLink::where('user_id', $this->editor->id)->value('google_event_id'));
+    }
+
+    public function test_a_to_do_without_a_day_stays_out_of_the_calendar(): void
+    {
+        $this->connect($this->owner);
+        Http::fake();
+
+        $this->actingAs($this->owner)->post('/tasks', ['project_id' => $this->project->id, 'title' => 'Someday']);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_reassigning_moves_it_and_ticking_off_takes_it_out(): void
+    {
+        $this->connect($this->owner);
+        $this->connect($this->editor, ['google_email' => 'e@example.test']);
+        $task = \App\Models\Task::create(['project_id' => $this->project->id, 'user_id' => $this->owner->id, 'title' => 'Pay the mason', 'due_on' => '2026-12-05', 'status' => 'open']);
+        \App\Models\GoogleTaskLink::create(['task_id' => $task->id, 'user_id' => $this->owner->id, 'google_event_id' => 'old-copy']);
+        Http::fake([
+            '*/events/old-copy' => Http::response(null, 204),
+            'www.googleapis.com/calendar/v3/calendars/najenga-cal/events' => Http::response(['id' => 'new-copy', 'etag' => '"n"']),
+            '*/events/new-copy' => Http::response(null, 204),
+        ]);
+
+        $this->actingAs($this->owner)->patch("/tasks/{$task->id}", ['title' => 'Pay the mason', 'due_on' => '2026-12-05', 'assignee_id' => $this->editor->id]);
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/events/old-copy'));
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r['start']['date'] === '2026-12-05' && $r['end']['date'] === '2026-12-06');
+        $this->assertSame(['new-copy'], \App\Models\GoogleTaskLink::pluck('google_event_id')->all());
+
+        $this->actingAs($this->editor)->post("/tasks/{$task->id}/toggle");
+        Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/events/new-copy'));
+        $this->assertSame(0, \App\Models\GoogleTaskLink::count());
+    }
+
+    public function test_moving_a_to_do_in_google_changes_its_day_and_deleting_it_ticks_it_off(): void
+    {
+        $this->connect($this->owner);
+        $moved = \App\Models\Task::create(['project_id' => $this->project->id, 'user_id' => $this->owner->id, 'title' => 'Order sand', 'due_on' => '2026-12-05', 'status' => 'open']);
+        $deleted = \App\Models\Task::create(['project_id' => $this->project->id, 'user_id' => $this->owner->id, 'title' => 'Pay the mason', 'due_on' => '2026-12-06', 'status' => 'open']);
+        \App\Models\GoogleTaskLink::create(['task_id' => $moved->id, 'user_id' => $this->owner->id, 'google_event_id' => 'g-moved', 'etag' => '"a"']);
+        \App\Models\GoogleTaskLink::create(['task_id' => $deleted->id, 'user_id' => $this->owner->id, 'google_event_id' => 'g-deleted', 'etag' => '"b"']);
+        Http::fake(['www.googleapis.com/calendar/v3/calendars/najenga-cal/events?*' => Http::response(['items' => [
+            ['id' => 'g-moved', 'etag' => '"a2"', 'status' => 'confirmed', 'summary' => 'To-do: Order river sand',
+                'start' => ['dateTime' => '2026-12-08T09:00:00+03:00'], 'extendedProperties' => ['private' => ['najenga_task_id' => (string) $moved->id]]],
+            ['id' => 'g-deleted', 'status' => 'cancelled'],
+        ], 'nextSyncToken' => 's'])]);
+
+        $this->artisan('google-calendar:pull');
+
+        $moved->refresh();
+        $this->assertSame(['Order river sand', '2026-12-08', '09:00'], [$moved->title, $moved->due_on->toDateString(), substr($moved->due_time, 0, 5)]);
+        $this->assertSame('done', $deleted->fresh()->status);
+        $this->assertSame($this->owner->id, $deleted->fresh()->completed_by);
+        // Not mistaken for events added in Google.
+        $this->assertSame(0, CalendarEvent::count());
+    }
+
+    public function test_someone_who_may_not_edit_a_to_do_gets_their_copy_put_back(): void
+    {
+        $viewer = User::factory()->create(['role' => 'client']);
+        $this->project->users()->attach($viewer->id, ['role' => 'viewer']);
+        $this->connect($viewer);
+        $task = \App\Models\Task::create(['project_id' => $this->project->id, 'user_id' => $this->owner->id, 'assignee_id' => $viewer->id, 'title' => 'Check the slab', 'due_on' => '2026-12-05', 'status' => 'open']);
+        \App\Models\GoogleTaskLink::create(['task_id' => $task->id, 'user_id' => $viewer->id, 'google_event_id' => 'g-v', 'etag' => '"v"']);
+        Http::fake([
+            'www.googleapis.com/calendar/v3/calendars/najenga-cal/events?*' => Http::response(['items' => [
+                ['id' => 'g-v', 'etag' => '"v2"', 'status' => 'confirmed', 'summary' => 'To-do: Check the slab', 'start' => ['date' => '2026-12-20']],
+            ], 'nextSyncToken' => 's']),
+            '*/events/g-v' => Http::response(['id' => 'g-v', 'etag' => '"v3"']),
+        ]);
+
+        $this->artisan('google-calendar:pull');
+
+        $this->assertSame('2026-12-05', $task->fresh()->due_on->toDateString());
+        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r['start']['date'] === '2026-12-05');
+    }
 }

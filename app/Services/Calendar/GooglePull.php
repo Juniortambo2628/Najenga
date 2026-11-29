@@ -6,6 +6,9 @@ use App\Jobs\SyncEventToGoogle;
 use App\Models\CalendarEvent;
 use App\Models\GoogleCalendarAccount;
 use App\Models\GoogleEventLink;
+use App\Models\GoogleTaskLink;
+use App\Models\Task;
+use App\Jobs\SyncTaskToGoogle;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -57,6 +60,13 @@ class GooglePull
         if (! $googleId) {
             return false;
         }
+        // A to-do's copy: handled apart, never mistaken for an event added there.
+        $taskId = $item['extendedProperties']['private']['najenga_task_id'] ?? null;
+        $taskLink = GoogleTaskLink::where('user_id', $user->id)->where('google_event_id', $googleId)->first();
+        if ($taskLink || $taskId) {
+            return $this->applyTask($user, $item, $taskLink, $taskId ? (int) $taskId : null);
+        }
+
         $link = GoogleEventLink::where('user_id', $user->id)->where('google_event_id', $googleId)->first();
 
         // Our own write coming back.
@@ -110,6 +120,55 @@ class GooglePull
 
         GoogleEventLink::updateOrCreate(['event_id' => $event->id, 'user_id' => $user->id], ['google_event_id' => $googleId, 'etag' => $item['etag'] ?? null]);
         $this->invites->changed($event->fresh(), $user, [], $moved);
+
+        return true;
+    }
+
+    /**
+     * A to-do's copy changed in Google: deleted there means done (when they
+     * may tick it off); moved or renamed changes it (when they may edit it);
+     * anything else is put back at the next push.
+     */
+    private function applyTask(User $user, array $item, ?GoogleTaskLink $link, ?int $taskId): bool
+    {
+        if ($link && $link->etag && $link->etag === ($item['etag'] ?? null)) {
+            return false;
+        }
+        $task = Task::with('project')->find($link?->task_id ?? $taskId);
+        if (! $task) {
+            return false;
+        }
+
+        if (($item['status'] ?? null) === 'cancelled') {
+            $link?->delete();
+            if ($task->isDone() || ! $user->can('complete', $task)) {
+                return false;
+            }
+            $task->update(['status' => 'done', 'completed_at' => now(), 'completed_by' => $user->id]);
+            \App\Services\ActivityLogger::log('task.completed', sprintf('Ticked off "%s" (deleted in Google Calendar)', $task->title), $task);
+
+            return true;
+        }
+
+        if (! $user->can('update', $task)) {
+            SyncTaskToGoogle::dispatch($user->id, $task->id);
+
+            return false;
+        }
+
+        $tz = config('app.display_timezone');
+        if (isset($item['start']['date'])) {
+            $due = ['due_on' => $item['start']['date'], 'due_time' => null];
+        } elseif (isset($item['start']['dateTime'])) {
+            $start = CarbonImmutable::parse($item['start']['dateTime'])->setTimezone($tz);
+            $due = ['due_on' => $start->toDateString(), 'due_time' => $start->format('H:i')];
+        } else {
+            return false;
+        }
+        $title = trim(preg_replace('/^To-do:\s*/i', '', (string) ($item['summary'] ?? '')));
+
+        $task->update($due + ['title' => $title !== '' ? mb_substr($title, 0, 191) : $task->title]);
+        GoogleTaskLink::updateOrCreate(['task_id' => $task->id, 'user_id' => $user->id], ['google_event_id' => $item['id'], 'etag' => $item['etag'] ?? null]);
 
         return true;
     }

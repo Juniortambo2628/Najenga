@@ -15,6 +15,33 @@ class WhatsAppMessageService
      */
     public function send(?string $to, string $text): bool
     {
+        return $this->post($to, ['type' => 'text', 'text' => ['body' => $text]], $text);
+    }
+
+    /**
+     * Send an approved message template (needed to start a conversation:
+     * outside the 24 hours after someone last wrote, Meta only delivers
+     * templates). $params fill the body's {{1}}, {{2}}, … in order.
+     */
+    public function sendTemplate(?string $to, string $template, string $language, array $params, string $logText): bool
+    {
+        return $this->post($to, [
+            'type' => 'template',
+            'template' => [
+                'name' => $template,
+                'language' => ['code' => $language],
+                'components' => [[
+                    'type' => 'body',
+                    'parameters' => array_map(fn ($p) => ['type' => 'text', 'text' => mb_substr((string) $p, 0, 1000)], array_values($params)),
+                ]],
+            ],
+        ], $logText);
+    }
+
+    /** @param  array<string, mixed>  $message  the type and its body, as Meta's API takes them */
+    private function post(?string $to, array $message, string $logText): bool
+    {
+        $text = $logText;
         try {
             $phoneNumberId = config('services.meta.whatsapp_phone_number_id');
             $accessToken = config('services.meta.whatsapp_access_token');
@@ -40,8 +67,7 @@ class WhatsAppMessageService
                 ->post("https://graph.facebook.com/v18.0/{$phoneNumberId}/messages", [
                     'messaging_product' => 'whatsapp',
                     'to' => $to,
-                    'type' => 'text',
-                    'text' => ['body' => $text],
+                    ...$message,
                 ]);
 
             if ($response->failed()) {

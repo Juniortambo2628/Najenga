@@ -273,11 +273,31 @@ class TasksTest extends TestCase
         $this->assertSame('2099-07-14', $suggestion->due_on->toDateString());
     }
 
+    public function test_an_uploaded_spreadsheet_programme_suggests_its_rows(): void
+    {
+        Storage::fake();
+        Storage::fake('public');
+        $path = tempnam(sys_get_temp_dir(), 'xlsx') . '.xlsx';
+        \Tests\Unit\DocumentTextTest::makeXlsx($path, [['Task', 'Due date'], ['Order roofing sheets', ['date' => 73050]]]); // 2099-12-31
+
+        $this->actingAs($this->owner)->post('/documents', [
+            'project_id' => $this->project->id,
+            'documents' => [new UploadedFile($path, 'Programme.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true)],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        @unlink($path);
+
+        $suggestion = TaskSuggestion::sole();
+        $this->assertSame('Order roofing sheets', $suggestion->title);
+        $this->assertSame('2099-12-31', $suggestion->due_on->toDateString());
+        $this->assertSame('Programme', $suggestion->source_label);
+    }
+
     public function test_only_readable_files_are_read(): void
     {
         $this->assertTrue(DetectTasksInDocument::readable('application/pdf'));
         $this->assertTrue(DetectTasksInDocument::readable('image/png'));
-        $this->assertFalse(DetectTasksInDocument::readable('application/vnd.ms-excel'));
+        $this->assertTrue(DetectTasksInDocument::readable(null, 'minutes.docx'));
+        $this->assertFalse(DetectTasksInDocument::readable('application/vnd.ms-excel', 'old.xls'));
     }
 
     private function fakeOcr(string $text): void

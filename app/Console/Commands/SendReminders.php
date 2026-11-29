@@ -11,7 +11,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
 /**
- * Every few minutes: the reminders now due — before each meeting, site visit
+ * Every few minutes: the reminders now due, by email and WhatsApp as each
+ * person chose — before each meeting, site visit
  * and flight (as each event sets, or its kind's defaults), and an hour before
  * a to-do due at a time. Each goes once; one missed by a late run still goes
  * within the grace period, never after the thing has started.
@@ -69,7 +70,7 @@ class SendReminders extends Command
 
     private function remind(User $person, CalendarEvent|Task $item, int $minutes): int
     {
-        if (! $person->email || ! $person->preference('email_reminders') || ! ReminderSent::claim($item, $person, (string) $minutes)) {
+        if (ReminderNotification::channelsFor($person) === [] || ! ReminderSent::claim($item, $person, (string) $minutes)) {
             return 0;
         }
         $person->notify(new ReminderNotification($item, $minutes));

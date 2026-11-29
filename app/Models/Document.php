@@ -51,6 +51,7 @@ class Document extends Model implements HasMedia
                 'application/vnd.ms-excel',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 'text/plain',
+                'text/csv',
             ]));
     }
 

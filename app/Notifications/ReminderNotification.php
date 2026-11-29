@@ -19,7 +19,41 @@ class ReminderNotification extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        return array_merge(['database'], self::channelsFor($notifiable));
+    }
+
+    /** The ways this person wants reminders that can reach them: email, WhatsApp. */
+    public static function channelsFor(object $notifiable): array
+    {
+        if (! $notifiable instanceof \App\Models\User) {
+            return ['mail'];
+        }
+
+        return array_values(array_filter([
+            $notifiable->email && $notifiable->preference('email_reminders') ? 'mail' : null,
+            $notifiable->preference('whatsapp_reminders') && Channels\WhatsAppChannel::reachable($notifiable) ? Channels\WhatsAppChannel::class : null,
+        ]));
+    }
+
+    /**
+     * The WhatsApp message: plain text inside the 24-hour window, else the
+     * reminder template's two fields ({{1}} what, {{2}} when and where).
+     *
+     * @return array{text: string, params: array<int, string>}
+     */
+    public function toWhatsApp(object $notifiable): array
+    {
+        $item = $this->item;
+        if ($item instanceof CalendarEvent) {
+            $when = EventInvitationNotification::when($item) . ($item->location ? ' at ' . $item->location : '');
+        } else {
+            $when = 'due ' . $item->due_on->format('l j F') . ($item->due_time ? ' at ' . substr($item->due_time, 0, 5) : '');
+        }
+
+        return [
+            'text' => "⏰ {$this->headline()}\n{$when}\n" . $this->url(absolute: true),
+            'params' => [$item->title, ucfirst(self::inWords($this->minutesBefore)) . ', ' . $when],
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage
