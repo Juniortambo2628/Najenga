@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Migrations\ForeignKeys;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -15,8 +16,10 @@ return new class extends Migration
         Schema::create('events', function (Blueprint $table) {
             $table->id();
             // Null for an event someone added in their own Google Calendar.
-            $table->foreignId('project_id')->nullable()->constrained()->cascadeOnDelete();
-            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+            ForeignKeys::column($table, 'project_id', 'projects')->nullable();
+            ForeignKeys::constrain($table, 'project_id', 'projects', 'cascade');
+            ForeignKeys::column($table, 'user_id', 'users')->nullable();
+            ForeignKeys::constrain($table, 'user_id', 'users', 'null');
             $table->string('kind', 20)->default('meeting');
             $table->string('title', 191);
             $table->text('description')->nullable();
@@ -38,8 +41,10 @@ return new class extends Migration
 
         Schema::create('event_attendees', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('event_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            ForeignKeys::column($table, 'event_id', 'events');
+            ForeignKeys::constrain($table, 'event_id', 'events', 'cascade');
+            ForeignKeys::column($table, 'user_id', 'users');
+            ForeignKeys::constrain($table, 'user_id', 'users', 'cascade');
             $table->string('response', 10)->default('pending');
             $table->timestamp('responded_at')->nullable();
             $table->timestamps();
@@ -50,7 +55,8 @@ return new class extends Migration
         Schema::create('reminders_sent', function (Blueprint $table) {
             $table->id();
             $table->morphs('remindable');
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            ForeignKeys::column($table, 'user_id', 'users');
+            ForeignKeys::constrain($table, 'user_id', 'users', 'cascade');
             // Which reminder: minutes before, or 'digest'.
             $table->string('slot', 20);
             $table->timestamp('sent_at');
