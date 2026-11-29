@@ -289,4 +289,23 @@ class Project extends Model implements Workspace
     {
         return $this->belongsToMany(User::class)->withPivot('role', 'invited_by', 'invited_at', 'accepted_at')->withTimestamps();
     }
+
+    /**
+     * Everyone on the project, as accessibleBy() counts them: the client and
+     * the members, each once.
+     *
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    public function members(): \Illuminate\Support\Collection
+    {
+        return $this->users()->get()
+            ->when($this->client, fn ($people) => $people->prepend($this->client))
+            ->unique('id')
+            ->values();
+    }
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
 }

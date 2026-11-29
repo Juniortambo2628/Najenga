@@ -181,6 +181,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/receipts/store-bulk', [\App\Http\Controllers\ReceiptController::class, 'storeBulk'])->name('receipts.store-bulk');
     Route::post('/receipts/file-document', [\App\Http\Controllers\ReceiptController::class, 'fileDocument'])->name('receipts.file-document');
 
+    // The shared to-do list, and the to-dos found in uploads
+    Route::get('/tasks', [\App\Http\Controllers\TaskController::class, 'index'])->name('tasks.index');
+    Route::post('/tasks', [\App\Http\Controllers\TaskController::class, 'store'])->name('tasks.store');
+    Route::patch('/tasks/{task}', [\App\Http\Controllers\TaskController::class, 'update'])->name('tasks.update');
+    Route::post('/tasks/{task}/toggle', [\App\Http\Controllers\TaskController::class, 'toggle'])->name('tasks.toggle');
+    Route::delete('/tasks/{task}', [\App\Http\Controllers\TaskController::class, 'destroy'])->name('tasks.destroy');
+    Route::post('/task-suggestions/{suggestion}/accept', [\App\Http\Controllers\TaskSuggestionController::class, 'accept'])->name('task-suggestions.accept');
+    Route::post('/task-suggestions/{suggestion}/dismiss', [\App\Http\Controllers\TaskSuggestionController::class, 'dismiss'])->name('task-suggestions.dismiss');
+
     // Other pages
     Route::get('/activity-logs', [\App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity.logs');
     // The main /whatsapp page is a user-visible activity feed of what came

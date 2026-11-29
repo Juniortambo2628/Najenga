@@ -73,6 +73,10 @@ return [
 
     'timezone' => 'UTC',
 
+    // The timezone people enter and read dates and times in: a to-do due at
+    // 18:00 or a flight at 6 pm is 18:00 here. Stored times stay in UTC.
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Africa/Nairobi'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

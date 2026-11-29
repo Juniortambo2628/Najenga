@@ -13,6 +13,7 @@ trait HasPolymorphicType
             'project'  => \App\Models\Project::class,
             'photo'    => \App\Models\Photo::class,
             'document' => \App\Models\Document::class,
+            'task'     => \App\Models\Task::class,
             default    => null,
         };
     }

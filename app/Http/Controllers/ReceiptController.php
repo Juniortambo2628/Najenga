@@ -64,7 +64,7 @@ class ReceiptController extends Controller
         try {
             $uploaded = $request->file('receipt');
             $path = $uploaded->store('temp_receipts', 'local');
-            $result = $this->readUpload($path);
+            $result = $this->readUpload($path, $uploaded->getClientOriginalName(), $request->integer('project_id') ?: null);
 
             if (!$result['success']) {
                 return response()->json([
@@ -91,7 +91,7 @@ class ReceiptController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function readUpload(string $path): array
+    private function readUpload(string $path, ?string $name = null, ?int $projectId = null): array
     {
         $ocr = $this->ocr->extractText(Storage::disk('local')->path($path));
         if (!($ocr['success'] ?? false)) {
@@ -135,6 +135,17 @@ class ReceiptController extends Controller
 
         $first = $reading['expenses'][0] ?? null;
 
+        // Flights to catch, a quotation's last day, an invoice to pay: waiting
+        // on the to-do list as suggestions, and shown beside this file.
+        $suggestions = app(\App\Services\Tasks\TaskSuggester::class)->suggest(
+            $text,
+            $reading,
+            Auth::user(),
+            $projectId && $this->getEditableProjects()->contains(fn (array $p) => (int) $p['id'] === $projectId) ? $projectId : null,
+            null,
+            $name,
+        );
+
         return [
             'success'    => true,
             'kind'       => $reading['kind'],
@@ -156,6 +167,7 @@ class ReceiptController extends Controller
                 'purpose'          => $first['purpose'],
             ] : $this->parser->parse($text),
             'temp_path'  => $path,
+            'suggestions' => $suggestions->map(fn ($s) => collect($s->toArray())->only(['id', 'kind', 'title', 'notes', 'due_on', 'due_time', 'as_event', 'location', 'project_id']))->values(),
         ];
     }
 
@@ -222,7 +234,7 @@ class ReceiptController extends Controller
         foreach ($files as $index => $uploaded) {
             try {
                 $path = $uploaded->store('temp_receipts', 'local');
-                $result = $this->readUpload($path);
+                $result = $this->readUpload($path, $uploaded->getClientOriginalName(), $request->integer('project_id') ?: null);
                 $results[] = ['index' => $index, 'filename' => $uploaded->getClientOriginalName()] + ($result['success'] ? $result : [
                     'success'   => false,
                     'message'   => $result['message'],

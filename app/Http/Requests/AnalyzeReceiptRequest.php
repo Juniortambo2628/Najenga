@@ -15,6 +15,8 @@ class AnalyzeReceiptRequest extends FormRequest
     {
         return [
             'receipt' => 'required|file|mimes:jpg,jpeg,png,pdf|max:102400',
+            // The project the page has chosen: to-dos found in the file are suggested for it.
+            'project_id' => 'nullable|integer',
         ];
     }
 }
