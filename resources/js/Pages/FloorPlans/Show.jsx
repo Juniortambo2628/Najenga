@@ -500,6 +500,7 @@ export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} 
                     can.update && { id: 'save', label: save.pending ? 'Saving...' : 'Save', icon: 'fa-floppy-disk', onClick: () => save.run(), variant: 'primary', disabled: !dirty || save.pending },
                     can.update && { id: 'add', label: 'Add Room', icon: 'fa-plus', onClick: add },
                     can.update && can.read && { id: 'read', label: reading || read.pending ? 'Reading...' : 'Read Rooms', icon: 'fa-wand-magic-sparkles', onClick: () => read.run(), disabled: reading || read.pending },
+                    rooms.length > 0 && { id: '3d', label: '3D View', icon: 'fa-cube', href: route('floor-plans.3d', plan.id) },
                     { id: 'zones', label: 'Zones', icon: 'fa-border-all', href: route('zones.index') },
                     can.update && { id: 'delete', label: 'Delete Plan', icon: 'fa-trash', variant: 'danger', onClick: () => destroy.run() },
                 ].filter(Boolean)}

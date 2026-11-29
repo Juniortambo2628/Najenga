@@ -148,6 +148,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/floor-plans', [\App\Http\Controllers\FloorPlanController::class, 'store'])->name('floor-plans.store');
     Route::get('/floor-plans/{floorPlan}', [\App\Http\Controllers\FloorPlanController::class, 'show'])->name('floor-plans.show');
     Route::patch('/floor-plans/{floorPlan}', [\App\Http\Controllers\FloorPlanController::class, 'update'])->name('floor-plans.update');
+    Route::get('/floor-plans/{floorPlan}/3d', [\App\Http\Controllers\FloorPlanController::class, 'view3d'])->name('floor-plans.3d');
     Route::post('/floor-plans/{floorPlan}/read', [\App\Http\Controllers\FloorPlanController::class, 'read'])->name('floor-plans.read');
     Route::delete('/floor-plans/{floorPlan}', [\App\Http\Controllers\FloorPlanController::class, 'destroy'])->name('floor-plans.destroy');
     Route::post('/floor-plans/{floorPlan}/pins', [\App\Http\Controllers\PlanPinController::class, 'store'])->name('plan-pins.store');

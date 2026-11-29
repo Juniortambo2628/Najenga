@@ -94,6 +94,49 @@ class FloorPlanController extends Controller
         ]);
     }
 
+    /**
+     * The plan in 3D (docs/plan-drawings.md, phase 3): its rooms as walls,
+     * and for each zone what the slider needs to show how far it was on any
+     * day: its checkpoints' sign-off dates and its milestones.
+     */
+    public function view3d(FloorPlan $floorPlan)
+    {
+        $this->authorize('view', $floorPlan);
+        $project = $floorPlan->project;
+
+        $milestones = \App\Models\ProjectTimeline::where('project_id', $project->id)
+            ->whereNotNull('zone_id')
+            ->with('checkpoints:id,project_timeline_id,signed_off_at')
+            ->get(['id', 'zone_id', 'title', 'status', 'start_date', 'end_date']);
+
+        $zones = ProjectZone::where('project_id', $project->id)->orderBy('position')->orderBy('id')->get(['id', 'name'])
+            ->map(function (ProjectZone $zone) use ($milestones) {
+                $own = $milestones->where('zone_id', $zone->id);
+
+                return [
+                    'id' => $zone->id,
+                    'name' => $zone->name,
+                    'milestones' => $own->map(fn ($m) => [
+                        'title' => $m->title,
+                        'status' => $m->status,
+                        'start_date' => $m->start_date?->format('Y-m-d'),
+                        'end_date' => $m->end_date?->format('Y-m-d'),
+                    ])->values(),
+                    'checkpoints' => $own->flatMap(fn ($m) => $m->checkpoints->map(fn ($c) => $c->signed_off_at?->toDateString()))->values(),
+                ];
+            })->values();
+
+        $today = now(config('app.display_timezone'))->toDateString();
+        $starts = collect([$project->start_date?->format('Y-m-d'), $milestones->min(fn ($m) => $m->start_date?->format('Y-m-d')), $floorPlan->created_at?->toDateString()])->filter();
+        $ends = collect([$today, $project->end_date?->format('Y-m-d'), $milestones->max(fn ($m) => $m->end_date?->format('Y-m-d'))])->filter();
+
+        return Page::render('FloorPlans/View3d', [
+            'plan' => self::present($floorPlan->load('project')),
+            'zones' => $zones,
+            'range' => ['start' => $starts->min() ?? $today, 'end' => $ends->max(), 'today' => $today],
+        ]);
+    }
+
     public function update(Request $request, FloorPlan $floorPlan)
     {
         $this->authorize('update', $floorPlan);

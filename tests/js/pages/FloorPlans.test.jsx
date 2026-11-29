@@ -16,8 +16,10 @@ vi.mock('@inertiajs/react', () => ({
 }));
 vi.mock('@/Layouts/AuthenticatedLayout', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('@/Hooks/useUnsavedChangesGuard', () => ({ default: () => {} }));
+vi.mock('@/Components/PlanScene', () => ({ default: ({ date }) => <div data-testid="scene">{date}</div> }));
 
 import FloorPlansIndex from '../../../resources/js/Pages/FloorPlans/Index';
+import FloorPlanView3d from '../../../resources/js/Pages/FloorPlans/View3d';
 import FloorPlanShow, { moveOutline, newRoom } from '../../../resources/js/Pages/FloorPlans/Show';
 import PlanMap, { centroid, roomTone } from '../../../resources/js/Components/PlanMap';
 import { fitWithin, isPdf } from '../../../resources/js/Utils/planImage';
@@ -145,5 +147,25 @@ describe('Floor plan editor', () => {
         render(<FloorPlanShow plan={plan} zones={[kitchen]} can={{ update: false, read: true }} />);
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Add Room' })).toBeNull();
+    });
+});
+
+describe('3D view', () => {
+    const zones = [{ id: 1, name: 'Kitchen', checkpoints: ['2026-06-12', null], milestones: [] }];
+    const range = { start: '2026-06-01', end: '2026-07-01', today: '2026-06-20' };
+
+    it('opens on today, with each zone measured on the day', async () => {
+        render(<FloorPlanView3d plan={plan} zones={zones} range={range} />);
+        expect(await screen.findByTestId('scene')).toHaveTextContent('2026-06-20');
+        expect(screen.getByRole('progressbar', { name: 'Kitchen: how far it was on the day' })).toHaveAttribute('aria-valuenow', '50');
+        expect(screen.getByRole('button', { name: 'Today' })).toBeDisabled();
+    });
+
+    it('moves the day with the slider', async () => {
+        render(<FloorPlanView3d plan={plan} zones={zones} range={range} />);
+        fireEvent.change(screen.getByLabelText('Date'), { target: { value: '5' } });
+        expect(await screen.findByTestId('scene')).toHaveTextContent('2026-06-06');
+        expect(screen.getByRole('progressbar', { name: 'Kitchen: how far it was on the day' })).toHaveAttribute('aria-valuenow', '0');
+        expect(screen.getByRole('button', { name: 'Today' })).not.toBeDisabled();
     });
 });

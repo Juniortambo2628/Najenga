@@ -38,6 +38,7 @@
     "react-mentions": "^4.4.10",
     "react-pdf": "^10.3.0",
     "react-router-dom": "^7.10.1",
+    "three": "0.187.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

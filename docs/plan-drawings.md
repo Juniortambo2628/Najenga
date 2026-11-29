@@ -44,16 +44,19 @@ waits for the photo.
 | 2.1 | **Floor plans** (`floor_plans`): a plan from a PDF (its first page, drawn in the browser with pdf.js) or a photo of a paper plan, kept as an image; or from a drawing already in Documents. Several per project (one per floor). | Done (#109) |
 | 2.2 | **Rooms**: shapes on the plan (x and y from 0 to 1 across the image), each with a name, an optional area and a zone. **Claude reads them** (`FloorPlanReader`: one call per read, Claude Opus 5.5 with structured output, run after the response; the page follows it). People correct them in the editor: pick a room, drag its corners or the whole room (arrow keys move a corner), add and remove rooms. On save, a room without a zone can get a new zone of its own name. Without an API key, rooms are drawn by hand. | Done (#109) |
 | 2.3 | **Progress map**: the plan with each room coloured by its zone's checkpoints signed off, on the Zones page (one tab per floor) and on a zone's page (its room picked out). A room opens its zone. | Done (#109) |
-| 2.4 | **Pins** (`plan_pins`): click the plan to pin an issue, a photo of the project or a note at that spot. A pin falls in the room under it and takes that room's zone; an issue opens a to-do there (source `plan`), and resolving the pin ticks the to-do off. Pins are listed by room on the plan page; open ones show on the progress maps, and a zone's page lists its pins. Owners and editors pin; members see them. Also: a whole room moves with the arrow keys. | This PR |
+| 2.4 | **Pins** (`plan_pins`): click the plan to pin an issue, a photo of the project or a note at that spot. A pin falls in the room under it and takes that room's zone; an issue opens a to-do there (source `plan`), and resolving the pin ticks the to-do off. Pins are listed by room on the plan page; open ones show on the progress maps, and a zone's page lists its pins. Owners and editors pin; members see them. Also: a whole room moves with the arrow keys. | Done (#110) |
 
 Needs: `ANTHROPIC_API_KEY` on the server for Claude to read plans (`config/services.php` → `anthropic`). Each read is one request with the plan image.
 
 ## Phase 3: the house in 3D, in the browser
 
-- The same rooms drawn as walls in three.js, tinted by progress.
-- **Time slider**: drag through the project's dates and watch the house fill in
-  as milestones complete. Pins and photos sit where they were taken.
-- Not photoreal. It updates itself from the records every day.
+| Step | What | Status |
+|---|---|---|
+| 3.1 | **The plan in 3D** (`/floor-plans/{plan}/3d`, three.js, loaded with that page only): the plan on the ground, each room's walls standing on its outline, and pins above them. Drag to turn, scroll or pinch to zoom, click a room to pick it. The plan's size in metres comes from the rooms with an area (the middle answer), else 15 m across. | This PR |
+| 3.2 | **Time slider**: from the project's start to its end (or today, whichever is later), with Play. On each day a room's walls rise with its zone's checkpoints signed off by then (else its milestones completed by their end date), coloured as on the 2D map; pins appear on the day they were made. The side panel lists each zone's progress on that day. | This PR |
+| 3.3 | Several floors stacked; doors and windows from the plan. | Later, if asked |
+
+Not photoreal. It updates itself from the records every day.
 
 ## Phase 4: help from Claude, and the premium service
 

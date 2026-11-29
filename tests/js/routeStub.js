@@ -56,6 +56,7 @@ export const TEST_ROUTES = {
     'expenses.store': '/expenses',
     'expenses.update': '/expenses/{expense}',
     'folders.destroy': '/folders/{folder}',
+    'floor-plans.3d': '/floor-plans/{floorPlan}/3d',
     'floor-plans.destroy': '/floor-plans/{floorPlan}',
     'floor-plans.index': '/floor-plans',
     'floor-plans.read': '/floor-plans/{floorPlan}/read',
