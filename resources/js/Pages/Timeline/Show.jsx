@@ -111,7 +111,7 @@ function CompleteModal({ checkpoint, photos, onClose }) {
                                     aria-describedby={errors.measured_mm ? 'checkpoint-measured-error' : 'checkpoint-measured-hint'}
                                     className="mt-1 block w-full"
                                 />
-                                <p id="checkpoint-measured-hint" className="text-xs text-gray-400 mt-1">The drawing gives {checkpoint.expected_mm} mm, within {checkpoint.tolerance_mm} mm.</p>
+                                <p id="checkpoint-measured-hint" className="text-xs text-gray-400 mt-1">Drawn {checkpoint.expected_mm} mm, within {checkpoint.tolerance_mm} mm.</p>
                                 <InputError id="checkpoint-measured-error" message={errors.measured_mm} className="mt-1" />
                             </div>
                         )}
@@ -124,7 +124,7 @@ function CompleteModal({ checkpoint, photos, onClose }) {
                                 value={data.note}
                                 onChange={(e) => setData('note', e.target.value)}
                                 rows={2}
-                                placeholder="Measured 452 mm from the corner"
+                                placeholder="Anything worth knowing about it"
                                 className="mt-1 block w-full"
                             />
                             <InputError id="checkpoint-note-error" message={errors.note} className="mt-1" />
@@ -180,21 +180,21 @@ function Checkpoint({ checkpoint, can, onComplete, act }) {
                         </Link>
                     )}
                     {checkpoint.photo && check.status === 'checking' && (
-                        <p role="status" className="mt-2 text-xs text-white/60"><i aria-hidden="true" className="fas fa-spinner fa-spin mr-1.5" />Claude is looking at the photo…</p>
+                        <p role="status" className="mt-2 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/70"><i aria-hidden="true" className="fas fa-spinner fa-spin mr-2" />Claude is looking at the photo. What it sees appears here, usually within a minute.</p>
                     )}
                     {checkpoint.photo && check.status === 'checked' && verdict && (
-                        <div className="mt-2 rounded-lg border border-white/10 bg-white/5 p-2.5">
+                        <div className="mt-2 rounded-xl border border-white/10 bg-black/20 p-3">
                             <p className={`text-xs font-semibold ${verdict.tone}`}><i aria-hidden="true" className={`fas ${verdict.icon} mr-1.5`} />{verdict.label}</p>
                             <p className="mt-0.5 text-xs text-gray-300">{check.note}</p>
-                            <p className="mt-1 text-[11px] text-white/40">Checked by Claude from the photo. A person still signs off.</p>
+                            <p className="mt-1 text-[11px] text-white/45">Checked by Claude from the photo. A person still signs off.</p>
                         </div>
                     )}
                     {checkpoint.photo && check.status === 'failed' && check.note && (
-                        <p role="alert" className="mt-2 text-xs text-rose-300">{check.note}</p>
+                        <p role="alert" className="mt-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{check.note}</p>
                     )}
                     {checkpoint.photo && can.check_photo && (can.update || can.sign_off) && check.status !== 'checking' && (
-                        <button type="button" onClick={() => act.checkPhoto.run(checkpoint)} disabled={act.checkPhoto.isPending(checkpoint.id)} className="mt-2 block text-xs text-[#DC143C] hover:text-white">
-                            <i aria-hidden="true" className="fas fa-wand-magic-sparkles mr-1.5" />{check.status === 'checked' ? 'Check the photo again' : 'Check the photo with Claude'}
+                        <button type="button" onClick={() => act.checkPhoto.run(checkpoint)} disabled={act.checkPhoto.isPending(checkpoint.id)} className="mt-2 block text-sm text-[#DC143C] hover:text-white">
+                            <i aria-hidden="true" className="fas fa-wand-magic-sparkles mr-1.5" />{act.checkPhoto.isPending(checkpoint.id) ? 'Checking...' : check.status === 'checked' ? 'Check the photo again' : 'Check the photo with Claude'}
                         </button>
                     )}
                 </div>
@@ -285,18 +285,19 @@ function AddCheckpoint({ timelineId }) {
                 />
                 <InputError id="checkpoint-title-error" message={errors.title} className="mt-1" />
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[10rem_8rem_1fr_auto] sm:items-end">
-                <div>
+            <div className="flex flex-wrap items-start gap-3">
+                <div className="w-36">
                     <InputLabel htmlFor="checkpoint-expected" value="Drawn (mm)" />
                     <TextInput id="checkpoint-expected" type="number" min="0" step="1" value={data.expected_mm} onChange={(e) => setData('expected_mm', e.target.value)} placeholder="Optional" aria-invalid={!!errors.expected_mm} aria-describedby={errors.expected_mm ? 'checkpoint-expected-error' : undefined} className="mt-1 block w-full" />
                     <InputError id="checkpoint-expected-error" message={errors.expected_mm} className="mt-1" />
                 </div>
-                <div>
+                <div className="w-36">
                     <InputLabel htmlFor="checkpoint-tolerance" value="Within (mm)" />
-                    <TextInput id="checkpoint-tolerance" type="number" min="0" step="1" value={data.tolerance_mm} onChange={(e) => setData('tolerance_mm', e.target.value)} placeholder="10" disabled={data.expected_mm === ''} aria-invalid={!!errors.tolerance_mm} aria-describedby={errors.tolerance_mm ? 'checkpoint-tolerance-error' : undefined} className="mt-1 block w-full" />
+                    <TextInput id="checkpoint-tolerance" type="number" min="0" step="1" value={data.tolerance_mm} onChange={(e) => setData('tolerance_mm', e.target.value)} placeholder="10" disabled={data.expected_mm === ''} aria-invalid={!!errors.tolerance_mm} aria-describedby={errors.tolerance_mm ? 'checkpoint-tolerance-error' : 'checkpoint-tolerance-hint'} className="mt-1 block w-full" />
+                    <p id="checkpoint-tolerance-hint" className="text-xs text-gray-400 mt-1">10 mm unless set</p>
                     <InputError id="checkpoint-tolerance-error" message={errors.tolerance_mm} className="mt-1" />
                 </div>
-                <label className="flex items-center gap-2 py-2.5 text-sm text-gray-300">
+                <label className="mt-8 flex items-center gap-2 text-sm text-gray-300">
                     <input
                         type="checkbox"
                         checked={data.requires_photo}
@@ -305,7 +306,7 @@ function AddCheckpoint({ timelineId }) {
                     />
                     Needs a photo
                 </label>
-                <Button type="submit" disabled={processing || !data.title.trim()} className="justify-self-end">
+                <Button type="submit" disabled={processing || !data.title.trim()} className="mt-6 ml-auto">
                     {processing ? 'Adding...' : 'Add'}
                 </Button>
             </div>
@@ -331,7 +332,7 @@ export default function Show({ timeline, checkpoints = [], photos = [], can = {}
     const act = {
         signOff: useAction((c) => visit('post', route('checkpoints.sign-off', c.id), c.out_of_tolerance ? { accept_deviation: true } : {}), {
             confirm: (c) => (c.out_of_tolerance
-                ? { title: `Accept "${c.title}" as built?`, message: `It was measured ${Math.abs(c.deviation_mm)} mm off the drawing, more than the ${c.tolerance_mm} mm allowed. Signing off accepts it as it is.`, confirmLabel: 'Accept and sign off' }
+                ? { title: `Accept "${c.title}" as built?`, message: `It was measured ${Math.abs(c.deviation_mm)} mm off the drawn measurement, outside the ${c.tolerance_mm} mm it should be within. Signing off accepts it as it is.`, confirmLabel: 'Accept and sign off' }
                 : { title: `Sign off "${c.title}"?`, message: 'You confirm this checkpoint is done as agreed.', confirmLabel: 'Sign off' }),
             key: (c) => c.id,
         }),
