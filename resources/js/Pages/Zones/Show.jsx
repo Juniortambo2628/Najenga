@@ -32,7 +32,7 @@ function Section({ title, icon, href, linkLabel, children }) {
 }
 
 /** One zone: its milestones and how far each is, then its latest photos, expenses and documents. */
-export default function ZoneShow({ zone, plan = null, milestones = [], tasks = [], photos = [], expenses = [], documents = [], can = {} }) {
+export default function ZoneShow({ zone, plan = null, planZones = [], milestones = [], tasks = [], photos = [], expenses = [], documents = [], can = {} }) {
     const [editing, setEditing] = useState(false);
     const currency = zone.project.currency;
     const { percent, over } = budgetUse(zone);
@@ -87,8 +87,8 @@ export default function ZoneShow({ zone, plan = null, milestones = [], tasks = [
                     <ProgressBar counts={counts} label={zone.name} />
 
                     {plan && (
-                        <Section title={`Where it is: ${plan.title}`} icon="fa-map" href={route('floor-plans.show', plan.id)} linkLabel="Open plan">
-                            <PlanMap plan={plan} zones={[zone]} highlightZoneId={zone.id} className="max-w-xl" />
+                        <Section title="On the plan" icon="fa-map" href={route('floor-plans.show', plan.id)} linkLabel="Open plan">
+                            <PlanMap plan={plan} zones={planZones} highlightZoneId={zone.id} className="max-w-xl" />
                         </Section>
                     )}
 

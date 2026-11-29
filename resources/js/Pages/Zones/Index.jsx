@@ -38,11 +38,6 @@ function ZoneGrid({ zones, currency }) {
     );
 }
 
-/**
- * Zones: a project's parts (Kitchen, Living room, Garden), each with its
- * spending, milestones and checkpoints. The project picked in the switcher,
- * or every project's zones, project by project.
- */
 /** The project's floor plans with each room coloured by its zone's progress; tabs when there are several. */
 function PlanSection({ plans, zones }) {
     const [index, setIndex] = useState(0);
@@ -66,7 +61,7 @@ function PlanSection({ plans, zones }) {
                             {p.title}
                         </button>
                     ))}
-                    <Link href={route('floor-plans.show', plan.id)} className="text-sm text-[#DC143C] hover:text-white">Edit plan</Link>
+                    <Link href={route('floor-plans.show', plan.id)} className="text-sm text-[#DC143C] hover:text-white">Open plan</Link>
                 </div>
             </div>
             <PlanMap plan={plan} zones={zones} />
@@ -75,6 +70,11 @@ function PlanSection({ plans, zones }) {
     );
 }
 
+/**
+ * Zones: a project's parts (Kitchen, Living room, Garden), each with its
+ * spending, milestones and checkpoints. The project picked in the switcher,
+ * or every project's zones, project by project.
+ */
 export default function ZonesIndex({ zones = [], projects = [], plans = [] }) {
     const [activeId] = useActiveProjectId();
     const [adding, setAdding] = useState(false);

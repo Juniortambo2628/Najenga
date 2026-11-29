@@ -74,7 +74,8 @@ describe('Floor plans page', () => {
     it('lists the plans and invites the first one', () => {
         const { unmount } = render(<FloorPlansIndex plans={[plan]} projects={[{ id: 5, name: 'Karen house', role: 'owner' }]} />);
         expect(screen.getByRole('link', { name: /Ground floor/ })).toHaveAttribute('href', '/floor-plans/3');
-        expect(screen.getByText('Karen house · 2 rooms')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: 'Karen house' })).toBeInTheDocument();
+        expect(screen.getByText('2 rooms')).toBeInTheDocument();
         unmount();
 
         render(<FloorPlansIndex plans={[]} projects={[{ id: 5, name: 'Karen house', role: 'owner' }]} />);
@@ -96,9 +97,9 @@ describe('Floor plan editor', () => {
         expect(screen.getByText('On save, make a zone for each room without one')).toBeInTheDocument();
     });
 
-    it('says when Claude is reading, or why it could not', () => {
+    it('says while the rooms are read, or why they could not be', () => {
         const { unmount } = render(<FloorPlanShow plan={{ ...plan, read_status: 'reading' }} zones={[]} can={{ update: true, read: true }} />);
-        expect(screen.getByRole('status')).toHaveTextContent('Claude is reading the plan');
+        expect(screen.getByRole('status')).toHaveTextContent('Reading the rooms from the plan');
         unmount();
 
         render(<FloorPlanShow plan={{ ...plan, read_status: 'failed', read_error: 'Claude is busy right now. Try again in a minute.' }} zones={[]} can={{ update: true, read: false }} />);

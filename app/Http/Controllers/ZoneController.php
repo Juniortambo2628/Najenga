@@ -60,6 +60,7 @@ class ZoneController extends Controller
             'plan' => ($plan = FloorPlan::where('project_id', $zone->project_id)->get()
                 ->first(fn (FloorPlan $p) => collect($p->roomList())->contains('zone_id', $zone->id)))
                 ? FloorPlanController::present($plan) : null,
+            'planZones' => $plan ? ProjectZone::where('project_id', $zone->project_id)->withProgress()->get()->map->toSummary()->values() : [],
             'milestones' => $zone->milestones()
                 ->withCount(['checkpoints', 'checkpoints as checkpoints_signed_count' => fn ($q) => $q->whereNotNull('signed_off_at')])
                 ->orderBy('start_date')
