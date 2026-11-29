@@ -89,13 +89,18 @@ class WhatsAppRemindersTest extends TestCase
     public function test_outside_the_window_with_no_template_only_the_email_goes(): void
     {
         $this->flightTomorrow();
+        // Counted as sent whatever the mail transport is (CI uses the log mailer).
+        $emails = 0;
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, function () use (&$emails) {
+            $emails++;
+        });
 
         $this->artisan('reminders:send');
 
         Http::assertNothingSent();
         // The reminder still went (by email), once.
         $this->assertSame(1, \App\Models\ReminderSent::count());
-        $this->assertCount(1, app('mailer')->getSymfonyTransport()->messages());
+        $this->assertSame(1, $emails);
     }
 
     public function test_a_timed_to_do_by_whatsapp(): void
