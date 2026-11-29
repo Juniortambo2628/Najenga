@@ -94,7 +94,7 @@ export default function ZoneShow({ zone, plan = null, planZones = [], pins = [],
                     )}
 
                     {pins.length > 0 && (
-                        <Section title="Pinned on the plan" icon="fa-map-pin" href={route('floor-plans.show', pins[0].floor_plan_id)} linkLabel="Open plan">
+                        <Section title="Open on the plan" icon="fa-map-pin" href={route('floor-plans.show', pins[0].floor_plan_id)} linkLabel="Open plan">
                             <ul className="space-y-2">
                                 {pins.map((pin) => (
                                     <li key={pin.id}><PinRow pin={pin} /></li>

@@ -105,7 +105,7 @@ describe('Floor plan editor', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Add Room' }));
         expect(screen.getByLabelText('Name')).toHaveValue('Room 3');
         expect(screen.getByText('On save, make a zone for each room without one')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Move Room 3: arrow keys move the whole room' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Move (arrow keys): Room 3, the whole room' })).toBeInTheDocument();
     });
 
     const pins = [
@@ -117,10 +117,10 @@ describe('Floor plan editor', () => {
         render(<FloorPlanShow plan={{ ...plan, pins }} zones={[kitchen]} can={{ update: true, read: false }} />);
         expect(screen.getByRole('button', { name: 'Pins', pressed: true })).toBeInTheDocument();
         expect(screen.getByText('Not in a room')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Issue: Socket off the drawing', pressed: false })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Issue: Socket off the drawing' })).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Note: Septic tank' }));
-        expect(screen.getByRole('button', { name: /Mark resolved/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Mark Done/ })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Remove pin/ })).toBeInTheDocument();
     });
 

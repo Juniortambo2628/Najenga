@@ -93,7 +93,7 @@ class PlanPinController extends Controller
             SyncTaskToGoogle::forTask($planPin->task);
         }
 
-        return redirect()->back()->with('success', $resolved ? 'Marked resolved' : 'Opened again');
+        return redirect()->back()->with('success', $resolved ? 'Marked done' : 'Reopened');
     }
 
     /** The pin goes; an issue's to-do stays on the list. */

@@ -4,11 +4,11 @@ import { Link } from '@inertiajs/react';
 export function pinMeta(pin) {
     if (pin.kind === 'issue') {
         return pin.resolved
-            ? { icon: 'fa-check', bg: 'bg-emerald-600', label: 'Issue, resolved' }
+            ? { icon: 'fa-check', bg: 'bg-emerald-600', label: 'Issue, done' }
             : { icon: 'fa-triangle-exclamation', bg: 'bg-rose-600', label: 'Issue' };
     }
     if (pin.kind === 'photo') return { icon: 'fa-camera', bg: 'bg-sky-600', label: 'Photo' };
-    return { icon: 'fa-note-sticky', bg: pin.resolved ? 'bg-slate-500' : 'bg-amber-500', label: pin.resolved ? 'Note, resolved' : 'Note' };
+    return { icon: 'fa-note-sticky', bg: pin.resolved ? 'bg-slate-500' : 'bg-amber-500', label: pin.resolved ? 'Note, done' : 'Note' };
 }
 
 /** What a pin says, in a line: its text, or its photo's title. */
@@ -58,15 +58,16 @@ export function PinRow({ pin, roomName, selected = false, onSelect }) {
                 <i className={`fas ${meta.icon}`} />
             </span>
             <span className="min-w-0 flex-1">
-                <span className={`block truncate text-sm ${pin.resolved ? 'text-white/50 line-through' : 'text-white'}`}>{pinText(pin)}</span>
+                <span className={`block truncate text-sm font-medium ${pin.resolved ? 'text-white/50 line-through' : 'text-white'}`}>{pinText(pin)}</span>
                 <span className="block truncate text-xs text-white/45">{[meta.label, roomName].filter(Boolean).join(' · ')}</span>
             </span>
         </>
     );
-    const classes = `flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition ${selected ? 'bg-white/10' : 'bg-white/5 hover:bg-white/10'}`;
+    const base = 'flex w-full items-center gap-3 rounded-xl bg-white/5 p-3 text-left transition';
+    const classes = `${base} ${selected ? 'bg-white/10' : 'hover:bg-white/10'}`;
     if (onSelect) {
-        return <button type="button" onClick={() => onSelect(pin.id)} aria-pressed={selected} className={classes}>{body}</button>;
+        return <button type="button" onClick={() => onSelect(pin.id)} className={classes}>{body}</button>;
     }
     const href = pinHref(pin);
-    return href ? <Link href={href} className={classes}>{body}</Link> : <div className={classes}>{body}</div>;
+    return href ? <Link href={href} className={classes}>{body}</Link> : <div className={base}>{body}</div>;
 }

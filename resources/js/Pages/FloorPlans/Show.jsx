@@ -160,7 +160,7 @@ function RoomFields({ room, zones, onChange, onRemove, editable, errors = {} }) 
                             onChange({ outline: moveOutline(room.outline, ...keys[e.key]) });
                         }}
                         className="text-sm text-gray-400 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 rounded"
-                        aria-label={`Move ${room.name}: arrow keys move the whole room`}
+                        aria-label={`Move (arrow keys): ${room.name}, the whole room`}
                     >
                         <i aria-hidden="true" className="fas fa-up-down-left-right mr-1.5" />Move (arrow keys)
                     </button>
@@ -209,7 +209,7 @@ function AddPinModal({ point, planId, photos, onClose }) {
                     <form onSubmit={submit} className="space-y-5">
                         <fieldset>
                             <legend id="pin-kind-label" className="block text-sm font-medium text-gray-300 mb-1.5">What is it?</legend>
-                            <div role="radiogroup" aria-labelledby="pin-kind-label" className="grid grid-cols-3 gap-2">
+                            <div role="radiogroup" aria-labelledby="pin-kind-label" aria-describedby="pin-kind-hint" className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/5 p-1 text-sm">
                                 {PIN_KINDS.map((k) => (
                                     <button
                                         key={k.value}
@@ -217,23 +217,24 @@ function AddPinModal({ point, planId, photos, onClose }) {
                                         role="radio"
                                         aria-checked={data.kind === k.value}
                                         onClick={() => setData('kind', k.value)}
-                                        className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${data.kind === k.value ? 'border-[#DC143C] bg-[#8B0000]/20 text-white' : 'border-white/10 bg-white/5 text-gray-300 hover:bg-white/10'}`}
+                                        className={`flex items-center justify-center gap-2 rounded-lg px-3 py-1.5 font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${data.kind === k.value ? 'bg-gradient-to-r from-[rgb(139,0,0)] to-[rgb(220,20,60)] text-white' : 'text-gray-400 hover:text-white'}`}
                                     >
                                         <i aria-hidden="true" className={`fas ${k.icon}`} />{k.label}
                                     </button>
                                 ))}
                             </div>
-                            <p className="text-xs text-gray-400 mt-1">{kind.hint}</p>
+                            <p id="pin-kind-hint" className="text-xs text-gray-400 mt-1">{kind.hint}</p>
+                            <InputError message={errors.kind || errors.x || errors.y} className="mt-1" />
                         </fieldset>
                         {data.kind === 'photo' ? (
                             <fieldset>
                                 <legend id="pin-photo-label" className="block text-sm font-medium text-gray-300 mb-1.5">Photo</legend>
                                 {photos.length === 0 ? (
-                                    <p className="text-sm text-white/50">
+                                    <p className="mt-2 text-sm text-white/50">
                                         This project has no photos yet. <Link href={route('photos.create')} className="text-[#DC143C] hover:text-white">Upload one</Link>, then come back.
                                     </p>
                                 ) : (
-                                    <div role="radiogroup" aria-labelledby="pin-photo-label" aria-describedby={errors.photo_id ? 'pin-photo-error' : undefined} className="grid max-h-60 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5">
+                                    <div role="radiogroup" aria-labelledby="pin-photo-label" aria-describedby={errors.photo_id ? 'pin-photo-error' : undefined} className="mt-2 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5">
                                         {photos.map((photo) => {
                                             const chosen = String(data.photo_id) === String(photo.id);
                                             return (
@@ -297,13 +298,13 @@ function PinDetails({ pin, roomName, editable, onClose }) {
             <p className="text-[11px] font-bold text-gray-500">{[meta.label, roomName].filter(Boolean).join(' · ')}</p>
             {pin.body && <p className="whitespace-pre-wrap text-sm text-gray-200">{pin.body}</p>}
             {pin.photo && (
-                <Link href={route('photos.show', pin.photo.id)} className="block h-24 w-24 overflow-hidden rounded-lg bg-white/5">
+                <Link href={route('photos.show', pin.photo.id)} className="block h-24 w-24 overflow-hidden rounded-xl bg-white/5">
                     {pin.photo.thumb_url && <img loading="lazy" decoding="async" src={pin.photo.thumb_url} alt={pin.photo.title || 'Pinned photo'} className="h-full w-full object-cover" />}
                 </Link>
             )}
             {pin.task && (
                 <Link href={route('tasks.index', { task: pin.task.id })} className="block text-sm text-[#DC143C] hover:text-white">
-                    To-do: {pin.task.title}{pin.task.status === 'done' ? ' (done)' : ''}
+                    To-do: {pin.task.title}{pin.task.status === 'done' ? ' (ticked off)' : ''}
                 </Link>
             )}
             {pin.user_name && <p className="text-xs text-white/45">Pinned by {pin.user_name}</p>}
@@ -311,7 +312,7 @@ function PinDetails({ pin, roomName, editable, onClose }) {
                 <div className="flex flex-wrap gap-4">
                     {pin.kind !== 'photo' && (
                         <button type="button" onClick={() => resolve.run()} disabled={resolve.pending} className="text-sm text-gray-300 hover:text-white">
-                            <i aria-hidden="true" className={`fas ${pin.resolved ? 'fa-rotate-left' : 'fa-check'} mr-1.5`} />{pin.resolved ? 'Open again' : 'Mark resolved'}
+                            <i aria-hidden="true" className={`fas ${pin.resolved ? 'fa-rotate-left' : 'fa-check'} mr-1.5`} />{pin.resolved ? 'Reopen' : 'Mark Done'}
                         </button>
                     )}
                     <button type="button" onClick={() => remove.run()} className="text-sm text-gray-400 hover:text-red-400">
@@ -515,14 +516,14 @@ export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} 
                     {plan.read_status === 'read' && !dirty && rooms.length > 0 && can.update && (
                         <p className="text-xs text-white/50">The outlines read from the plan are a first draft: pick a room to check its corners, name and zone, then Save.</p>
                     )}
-                    <div role="group" aria-label="Show on the plan" className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1">
+                    <div role="group" aria-label="Show on the plan" className="flex flex-wrap items-center gap-2">
                         {[{ value: 'pins', label: 'Pins', icon: 'fa-map-pin' }, { value: 'rooms', label: 'Rooms', icon: 'fa-vector-square' }].map((m) => (
                             <button
                                 key={m.value}
                                 type="button"
                                 onClick={() => setMode(m.value)}
                                 aria-pressed={mode === m.value}
-                                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition ${mode === m.value ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+                                className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm transition ${mode === m.value ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'}`}
                             >
                                 <i aria-hidden="true" className={`fas ${m.icon} text-xs`} />{m.label}
                             </button>
