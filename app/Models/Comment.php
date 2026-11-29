@@ -9,6 +9,9 @@ class Comment extends Model
 {
     use HasFactory;
 
+    /** The author's columns sent with a comment; the name is appended from these. */
+    public const AUTHOR = 'user:id,first_name,last_name,email';
+
     protected $fillable = ['body', 'user_id', 'commentable_id', 'commentable_type', 'parent_id'];
 
     public function commentable()
@@ -28,6 +31,6 @@ class Comment extends Model
 
     public function replies()
     {
-        return $this->hasMany(Comment::class, 'parent_id')->with('user');
+        return $this->hasMany(Comment::class, 'parent_id')->with(self::AUTHOR);
     }
 }

@@ -14,6 +14,23 @@ use Illuminate\Support\Facades\Auth;
 class CommentController extends Controller
 {
     use HasPolymorphicType, DispatchesActivityNotifications;
+
+    /**
+     * The comments box shows each author as `user.name`. That's an accessor on
+     * User, not a column, so it's appended here — for top-level comments, their
+     * replies, and what store/update send back.
+     */
+    private function withAuthorNames(Comment $comment): Comment
+    {
+        $comment->user?->append('name');
+
+        if ($comment->relationLoaded('replies')) {
+            $comment->replies->each(fn (Comment $reply) => $this->withAuthorNames($reply));
+        }
+
+        return $comment;
+    }
+
     public function index(CommentQueryRequest $request)
     {
         $modelClass = $this->getModelClass($request->commentable_type);
@@ -30,9 +47,10 @@ class CommentController extends Controller
         $comments = Comment::where('commentable_id', $request->commentable_id)
             ->where('commentable_type', $modelClass)
             ->whereNull('parent_id')
-            ->with(['user:id,first_name,last_name,email', 'replies'])
+            ->with([Comment::AUTHOR, 'replies'])
             ->orderBy('created_at', 'desc')
-            ->get();
+            ->get()
+            ->each(fn (Comment $comment) => $this->withAuthorNames($comment));
 
         return response()->json($comments);
     }
@@ -69,7 +87,7 @@ class CommentController extends Controller
             );
         }
 
-        return response()->json($comment->load('user'), 201);
+        return response()->json($this->withAuthorNames($comment->load(Comment::AUTHOR)), 201);
     }
 
     public function update(UpdateCommentRequest $request, Comment $comment)
@@ -80,7 +98,7 @@ class CommentController extends Controller
             'body' => $request->body,
         ]);
 
-        return response()->json($comment->load('user'));
+        return response()->json($this->withAuthorNames($comment->load(Comment::AUTHOR)));
     }
 
     public function destroy(Comment $comment)
