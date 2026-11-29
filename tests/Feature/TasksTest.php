@@ -61,6 +61,14 @@ class TasksTest extends TestCase
                 ->has('members.' . $this->project->id, 3));
     }
 
+    public function test_the_projects_owner_may_change_and_tick_off_its_to_dos(): void
+    {
+        $this->task();
+
+        $this->actingAs($this->owner)->get('/tasks')
+            ->assertPage(fn ($page) => $page->where('tasks.0.can.update', true)->where('tasks.0.can.complete', true));
+    }
+
     public function test_an_editor_adds_a_to_do_and_the_assignee_is_told(): void
     {
         Notification::fake();

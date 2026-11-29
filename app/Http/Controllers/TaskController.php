@@ -29,7 +29,7 @@ class TaskController extends Controller
         $projects = $this->getClientProjects();
 
         $tasks = Task::visibleTo($user)
-            ->with(['assignee:id,first_name,last_name', 'creator:id,first_name,last_name', 'completer:id,first_name,last_name', 'project:id,name'])
+            ->with(['assignee:id,first_name,last_name', 'creator:id,first_name,last_name', 'completer:id,first_name,last_name', 'project:id,name,client_id'])
             ->withCount('comments')
             // Open first, soonest due first, undated after dated.
             ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")
@@ -154,6 +154,7 @@ class TaskController extends Controller
             'assignee_name' => $task->assignee?->name,
             'creator_name' => $task->creator?->name,
             'completer_name' => $task->completer?->name,
+            'assigned_to_me' => (int) $task->assignee_id === (int) $user->id,
             'can' => [
                 'update' => $user->can('update', $task),
                 'complete' => $user->can('complete', $task),

@@ -1,5 +1,6 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import InputError from '@/Components/InputError';
+import Button from '@/Components/Button';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import DashboardPage from '@/Components/DashboardPage';
@@ -20,7 +21,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
  * The Settings page's sections, grouped as the side panel shows them. Each
  * row's description is its current state, so the panel doubles as a summary.
  */
-export function settingsSections({ isAdmin, twoFactor = {}, passkeys = [], whatsapp = {}, loginAlerts, projects = [] }) {
+export function settingsSections({ isAdmin, twoFactor = {}, passkeys = [], whatsapp = {}, loginAlerts, projects = [], google = {} }) {
     return [
         { id: 'profile', group: 'Account', label: 'Profile', description: 'Name, email and phone', icon: 'fa-id-card' },
         { id: 'password', group: 'Account', label: 'Password', description: 'Change your password', icon: 'fa-key' },
@@ -28,6 +29,7 @@ export function settingsSections({ isAdmin, twoFactor = {}, passkeys = [], whats
         { id: 'passkeys', group: 'Security', label: 'Passkeys', description: passkeys.length ? plural(passkeys.length, 'passkey') : 'None yet', icon: 'fa-fingerprint' },
         { id: 'sign-in', group: 'Security', label: 'Sign-in alerts', description: loginAlerts ? 'Emails on a new device' : 'Off', icon: 'fa-bell' },
         { id: 'whatsapp', group: 'Connections', label: 'WhatsApp', description: whatsapp.verified || whatsapp.verified_at ? 'Linked' : 'Not linked', icon: 'fa-comment-dots' },
+        ...(google.available || google.account ? [{ id: 'google', group: 'Connections', label: 'Google Calendar', description: google.account ? (google.account.error ? 'Needs attention' : 'Connected') : 'Not connected', icon: 'fa-calendar-days' }] : []),
         { id: 'preferences', group: 'Preferences', label: 'Currency & notifications', description: 'Defaults and what you hear about', icon: 'fa-sliders' },
         { id: 'projects', group: 'Preferences', label: 'Your projects', description: plural(projects.length, 'project'), icon: 'fa-diagram-project' },
         ...(isAdmin ? [{ id: 'workspace', group: 'Workspace', label: 'Workspace', description: 'Integrations and people', icon: 'fa-building' }] : []),
@@ -214,7 +216,79 @@ function PreferencesSection({ preferences }) {
                     />
                 </div>
             </SettingsCard>
+            <SettingsCard icon="fa-envelope" title="Emails" description="What Najenga emails you about. In-app notifications come either way.">
+                <div className="space-y-3">
+                    <SwitchRow
+                        id="pref-email-updates"
+                        icon="fa-at"
+                        label="When something needs you"
+                        help="A to-do given to you, a mention, a meeting invite, or a receipt of yours rejected."
+                        checked={!!prefs.email_updates}
+                        onChange={(value) => change('email_updates', value)}
+                    />
+                    <SwitchRow
+                        id="pref-email-reminders"
+                        icon="fa-clock"
+                        label="Reminders"
+                        help="Before your meetings, site visits and flights, and an hour before a to-do that's due at a time."
+                        checked={!!prefs.email_reminders}
+                        onChange={(value) => change('email_reminders', value)}
+                    />
+                    <SwitchRow
+                        id="pref-daily-digest"
+                        icon="fa-sun"
+                        label="Your day, each morning"
+                        help="At 6:30 am: today's calendar, to-dos due and overdue, and what's waiting for you."
+                        checked={!!prefs.daily_digest}
+                        onChange={(value) => change('daily_digest', value)}
+                    />
+                </div>
+            </SettingsCard>
         </>
+    );
+}
+
+/** Google Calendar: connect, see how the sync is doing, disconnect. */
+function GoogleCalendarSection({ google }) {
+    const account = google.account;
+    const disconnect = useAction(() => visit('delete', route('settings.google.disconnect')), {
+        confirm: 'Disconnect Google Calendar? Your meetings stop appearing there.',
+        key: () => 'google',
+    });
+    // A full page visit: the sign-in happens on Google's own page.
+    const connectGoogle = () => window.location.assign(route('settings.google.connect'));
+
+    return (
+        <SettingsCard icon="fa-calendar-days" title="Google Calendar" description="Your meetings, site visits and flights in a calendar called Najenga in your Google account, kept up to date. Move or rename one there and it changes here too.">
+            {account ? (
+                <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
+                        <i aria-hidden="true" className="fab fa-google text-gray-300" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-white">{account.google_email || 'Connected'}</p>
+                            <p className="text-xs text-gray-400">{account.last_synced_at ? `Last brought back ${new Date(account.last_synced_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Copying your events now'}</p>
+                        </div>
+                        <span className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">Connected</span>
+                    </div>
+                    {account.error && (
+                        <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-300">
+                            <i aria-hidden="true" className="fas fa-triangle-exclamation mr-1.5" />{account.error}
+                        </p>
+                    )}
+                    <div className="flex flex-wrap gap-3">
+                        {account.error && <Button type="button" onClick={connectGoogle}>Connect again</Button>}
+                        <Button type="button" variant="secondary" onClick={() => disconnect.run()} disabled={disconnect.pending}>Disconnect</Button>
+                    </div>
+                </div>
+            ) : (
+                <div className="space-y-3">
+                    <p className="text-sm text-gray-400">Najenga only sees the calendar it makes, never your other calendars.</p>
+                    <Button type="button" onClick={connectGoogle}>
+                        <i aria-hidden="true" className="fab fa-google mr-1.5" />Connect Google Calendar
+                    </Button>
+                </div>
+            )}
+        </SettingsCard>
     );
 }
 
@@ -298,7 +372,7 @@ function useSection(sections, initial) {
     return [active, show];
 }
 
-export default function Edit({ mustVerifyEmail, status, whatsapp = {}, twoFactor = {}, passkeys = [], preferences = {}, section }) {
+export default function Edit({ mustVerifyEmail, status, whatsapp = {}, twoFactor = {}, passkeys = [], preferences = {}, google = {}, section }) {
     const { auth } = usePage().props;
     const user = auth.user;
     const projects = auth.projects ?? [];
@@ -314,7 +388,7 @@ export default function Edit({ mustVerifyEmail, status, whatsapp = {}, twoFactor
         toggleNotifications.run(enabled);
     };
 
-    const sections = settingsSections({ isAdmin: Boolean(user.is_superadmin), twoFactor, passkeys, whatsapp, loginAlerts, projects });
+    const sections = settingsSections({ isAdmin: Boolean(user.is_superadmin), twoFactor, passkeys, whatsapp, loginAlerts, projects, google });
     const [active, show] = useSection(sections, section);
     const current = sections.find((s) => s.id === active);
 
@@ -393,6 +467,8 @@ export default function Edit({ mustVerifyEmail, status, whatsapp = {}, twoFactor
                     )}
 
                     {active === 'whatsapp' && <WhatsAppSection whatsapp={whatsapp} />}
+
+                    {active === 'google' && <GoogleCalendarSection google={google} />}
 
                     {active === 'preferences' && <PreferencesSection preferences={preferences} />}
 

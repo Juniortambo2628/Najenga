@@ -52,6 +52,7 @@ export default function Index({ receipts = [] }) {
     });
 
     const allSelected = selectedCount === filteredReceipts.length && filteredReceipts.length > 0;
+    const waitingCount = receipts.filter((r) => statusOf(r) === 'pending').length;
 
     return (
         <AuthenticatedLayout>
@@ -69,7 +70,7 @@ export default function Index({ receipts = [] }) {
                     id: 'receipts',
                     title: 'Checks',
                     icon: 'fa-file-invoice-dollar',
-                    subtitle: `${receipts.filter((r) => statusOf(r) === 'pending').length} waiting for a check`,
+                    subtitle: `${waitingCount} waiting for a check`,
                     items: STATUS_OPTIONS.map((option) => ({
                         id: option.value,
                         label: option.label,
@@ -97,7 +98,10 @@ export default function Index({ receipts = [] }) {
                             ],
                         },
                     ],
-                    actions: visible([{ id: 'verify', label: 'Verify Receipt', icon: 'fa-receipt', href: route('receipt.verification'), variant: 'primary' }]),
+                    actions: visible([
+                        { id: 'verify', label: 'Verify Receipt', icon: 'fa-receipt', href: route('receipt.verification'), variant: 'primary' },
+                        waitingCount > 0 && { id: 'review', label: `Review waiting (${waitingCount})`, icon: 'fa-list-check', href: route('receipts.review') },
+                    ].filter(Boolean)),
                     selection: {
                         count: selectedCount,
                         total: filteredReceipts.length,
@@ -169,6 +173,12 @@ export default function Index({ receipts = [] }) {
                                             <span className={`px-3 py-1 rounded-lg text-xs font-bold border ${STATUS_STYLES[statusOf(receipt)] || STATUS_STYLES.pending}`}>
                                                 {statusOf(receipt).replace('_', ' ')}
                                             </span>
+                                            {statusOf(receipt) !== 'verified' && receipt.checks?.problems?.length > 0 && (
+                                                <span className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-300">
+                                                    <i aria-hidden="true" className="fas fa-triangle-exclamation mt-0.5" />
+                                                    <span>{receipt.checks.problems.join(' · ')}</span>
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="hidden md:table-cell px-4 py-2.5 text-gray-400 text-sm">
                                             {new Date(receipt.created_at).toLocaleDateString()}

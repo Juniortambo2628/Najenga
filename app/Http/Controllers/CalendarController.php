@@ -33,7 +33,7 @@ class CalendarController extends Controller
 
         $events = CalendarEvent::visibleTo($user)
             ->between($from->utc(), $to->utc())
-            ->with(['attendees:id,first_name,last_name', 'project:id,name', 'organizer:id,first_name,last_name'])
+            ->with(['attendees:id,first_name,last_name', 'project:id,name,client_id', 'organizer:id,first_name,last_name'])
             ->orderBy('starts_at')
             ->get()
             ->map(fn (CalendarEvent $event) => $this->presentEvent($event, $user, $tz));

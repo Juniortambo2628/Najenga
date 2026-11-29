@@ -178,6 +178,9 @@ class CalendarTest extends TestCase
                 ->where('phases.0.title', 'Roofing'));
 
         $this->actingAs($this->stranger)->get('/calendar?date=2026-12')->assertPage(fn ($page) => $page->has('events', 0));
+        // The project's owner (its client) may change it, though another editor scheduled it.
+        CalendarEvent::query()->update(['user_id' => $this->editor->id]);
+        $this->actingAs($this->owner)->get('/calendar?date=2026-12')->assertPage(fn ($page) => $page->where('events.0.can_update', true));
     }
 
     public function test_the_add_to_calendar_file(): void
