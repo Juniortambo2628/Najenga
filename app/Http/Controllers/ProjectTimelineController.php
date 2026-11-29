@@ -138,6 +138,16 @@ class ProjectTimelineController extends Controller
                 'done_by' => $checkpoint->doneBy?->name,
                 'signed_off_at' => $checkpoint->signed_off_at?->toIso8601String(),
                 'signed_off_by' => $checkpoint->signedOffBy?->name,
+                'expected_mm' => $checkpoint->expected_mm,
+                'tolerance_mm' => $checkpoint->expected_mm !== null ? ($checkpoint->tolerance_mm ?? \App\Models\MilestoneCheckpoint::DEFAULT_TOLERANCE_MM) : null,
+                'measured_mm' => $checkpoint->measured_mm,
+                'deviation_mm' => $checkpoint->deviationMm(),
+                'out_of_tolerance' => $checkpoint->outOfTolerance(),
+                'photo_check' => [
+                    'status' => $checkpoint->photo_check_status,
+                    'verdict' => $checkpoint->photo_check_verdict,
+                    'note' => $checkpoint->photo_check_note,
+                ],
             ])->values(),
             // The photos a checkpoint's evidence can be chosen from: the zone's first.
             'photos' => $canUpdate && $timeline->project
@@ -152,6 +162,7 @@ class ProjectTimelineController extends Controller
             'can' => [
                 'update' => $canUpdate,
                 'sign_off' => $timeline->project && (int) $timeline->project->client_id === (int) $user->id,
+                'check_photo' => app(\App\Services\Checkpoints\CheckpointPhotoChecker::class)->available(),
             ],
         ]);
     }

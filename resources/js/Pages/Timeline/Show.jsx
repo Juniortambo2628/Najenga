@@ -1,6 +1,6 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Link, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 import DetailPage, { DetailText } from '@/Components/DetailPage';
 import StatusBadge, { formatStatus } from '@/Components/StatusBadge';
 import Modal from '@/Components/Modal';
@@ -29,9 +29,27 @@ export const CHECKPOINT_STATES = {
     signed_off: { icon: 'fa-check-double', tone: 'text-emerald-400', label: 'Signed off' },
 };
 
+/** A checkpoint's measurement in words: drawn, measured, and how far off; null when it has none. */
+export function measurementLine(c) {
+    if (c.expected_mm === null || c.expected_mm === undefined) return null;
+    const drawn = `Drawn ${c.expected_mm} mm (within ${c.tolerance_mm} mm)`;
+    if (c.measured_mm === null || c.measured_mm === undefined) return { text: `${drawn}, not measured yet`, off: false };
+    const off = Math.abs(c.deviation_mm);
+    return c.out_of_tolerance
+        ? { text: `${drawn}, measured ${c.measured_mm} mm: ${off} mm off`, off: true }
+        : { text: `${drawn}, measured ${c.measured_mm} mm${off ? ` (${off} mm off, within)` : ''}`, off: false };
+}
+
+/** How Claude's check of a photo shows. */
+export const PHOTO_VERDICTS = {
+    looks_right: { icon: 'fa-circle-check', tone: 'text-emerald-300', label: 'The photo looks right' },
+    doubt: { icon: 'fa-triangle-exclamation', tone: 'text-amber-300', label: 'Something in the photo may not match' },
+    cannot_tell: { icon: 'fa-circle-question', tone: 'text-white/60', label: "Can't tell from the photo" },
+};
+
 /** Mark a checkpoint done: a photo of the project as evidence (required where it asks for one), and a note. */
 function CompleteModal({ checkpoint, photos, onClose }) {
-    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({ photo_id: '', note: '' });
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({ photo_id: '', note: '', measured_mm: '' });
     const close = () => {
         onClose();
         reset();
@@ -79,6 +97,24 @@ function CompleteModal({ checkpoint, photos, onClose }) {
                             )}
                             <InputError id="checkpoint-photo-error" message={errors.photo_id} className="mt-1" />
                         </fieldset>
+                        {checkpoint.expected_mm !== null && checkpoint.expected_mm !== undefined && (
+                            <div>
+                                <InputLabel htmlFor="checkpoint-measured" value="Measured (mm)" />
+                                <TextInput
+                                    id="checkpoint-measured"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={data.measured_mm}
+                                    onChange={(e) => setData('measured_mm', e.target.value)}
+                                    aria-invalid={!!errors.measured_mm}
+                                    aria-describedby={errors.measured_mm ? 'checkpoint-measured-error' : 'checkpoint-measured-hint'}
+                                    className="mt-1 block w-full"
+                                />
+                                <p id="checkpoint-measured-hint" className="text-xs text-gray-400 mt-1">The drawing gives {checkpoint.expected_mm} mm, within {checkpoint.tolerance_mm} mm.</p>
+                                <InputError id="checkpoint-measured-error" message={errors.measured_mm} className="mt-1" />
+                            </div>
+                        )}
                         <div>
                             <InputLabel htmlFor="checkpoint-note" value="Note" />
                             <TextArea
@@ -109,6 +145,9 @@ function CompleteModal({ checkpoint, photos, onClose }) {
 /** A checkpoint: its state, its evidence, and what you may do with it. */
 function Checkpoint({ checkpoint, can, onComplete, act }) {
     const state = CHECKPOINT_STATES[checkpoint.state] ?? CHECKPOINT_STATES.pending;
+    const measurement = measurementLine(checkpoint);
+    const check = checkpoint.photo_check ?? {};
+    const verdict = PHOTO_VERDICTS[check.verdict];
     const iconButton = 'p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition';
 
     return (
@@ -129,11 +168,34 @@ function Checkpoint({ checkpoint, can, onComplete, act }) {
                         {checkpoint.state === 'done' && checkpoint.done_by && ` · marked by ${checkpoint.done_by}, ${shortDate(checkpoint.done_at)}`}
                         {checkpoint.state === 'signed_off' && checkpoint.signed_off_by && ` by ${checkpoint.signed_off_by}, ${shortDate(checkpoint.signed_off_at)}`}
                     </p>
+                    {measurement && (
+                        <p className={`mt-1 text-xs ${measurement.off ? 'font-semibold text-rose-300' : 'text-white/60'}`}>
+                            <i aria-hidden="true" className={`fas ${measurement.off ? 'fa-ruler-combined' : 'fa-ruler'} mr-1.5`} />{measurement.text}
+                        </p>
+                    )}
                     {checkpoint.note && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-300">{checkpoint.note}</p>}
                     {checkpoint.photo && (
                         <Link href={route('photos.show', checkpoint.photo.id)} className="mt-2 inline-block h-16 w-16 overflow-hidden rounded-lg bg-white/5">
                             {checkpoint.photo.thumb_url && <img loading="lazy" decoding="async" src={checkpoint.photo.thumb_url} alt={checkpoint.photo.title || 'Evidence photo'} className="h-full w-full object-cover" />}
                         </Link>
+                    )}
+                    {checkpoint.photo && check.status === 'checking' && (
+                        <p role="status" className="mt-2 text-xs text-white/60"><i aria-hidden="true" className="fas fa-spinner fa-spin mr-1.5" />Claude is looking at the photo…</p>
+                    )}
+                    {checkpoint.photo && check.status === 'checked' && verdict && (
+                        <div className="mt-2 rounded-lg border border-white/10 bg-white/5 p-2.5">
+                            <p className={`text-xs font-semibold ${verdict.tone}`}><i aria-hidden="true" className={`fas ${verdict.icon} mr-1.5`} />{verdict.label}</p>
+                            <p className="mt-0.5 text-xs text-gray-300">{check.note}</p>
+                            <p className="mt-1 text-[11px] text-white/40">Checked by Claude from the photo. A person still signs off.</p>
+                        </div>
+                    )}
+                    {checkpoint.photo && check.status === 'failed' && check.note && (
+                        <p role="alert" className="mt-2 text-xs text-rose-300">{check.note}</p>
+                    )}
+                    {checkpoint.photo && can.check_photo && (can.update || can.sign_off) && check.status !== 'checking' && (
+                        <button type="button" onClick={() => act.checkPhoto.run(checkpoint)} disabled={act.checkPhoto.isPending(checkpoint.id)} className="mt-2 block text-xs text-[#DC143C] hover:text-white">
+                            <i aria-hidden="true" className="fas fa-wand-magic-sparkles mr-1.5" />{check.status === 'checked' ? 'Check the photo again' : 'Check the photo with Claude'}
+                        </button>
                     )}
                 </div>
                 <div className="flex shrink-0 items-start gap-1">
@@ -201,7 +263,7 @@ function StagePayment({ payment, currency, canRelease, onRelease, releasing }) {
 
 /** Add a checkpoint: what must be true, and whether a photo must show it. */
 function AddCheckpoint({ timelineId }) {
-    const { data, setData, post, processing, errors, reset } = useForm({ title: '', requires_photo: false });
+    const { data, setData, post, processing, errors, reset } = useForm({ title: '', requires_photo: false, expected_mm: '', tolerance_mm: '' });
 
     const submit = (e) => {
         e.preventDefault();
@@ -209,19 +271,32 @@ function AddCheckpoint({ timelineId }) {
     };
 
     return (
-        <form onSubmit={submit} className="mt-4 border-t border-white/10 pt-4">
-            <InputLabel htmlFor="checkpoint-title" value="Add a checkpoint" />
-            <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <form onSubmit={submit} className="mt-4 space-y-3 border-t border-white/10 pt-4">
+            <div>
+                <InputLabel htmlFor="checkpoint-title" value="Add a checkpoint" />
                 <TextInput
                     id="checkpoint-title"
                     aria-invalid={!!errors.title}
                     aria-describedby={errors.title ? 'checkpoint-title-error' : undefined}
                     value={data.title}
                     onChange={(e) => setData('title', e.target.value)}
-                    placeholder="Waste pipe 450 mm from the corner"
-                    className="block w-full sm:flex-1"
+                    placeholder="Waste pipe from the corner"
+                    className="mt-1 block w-full"
                 />
-                <label className="flex items-center gap-2 text-sm text-gray-300">
+                <InputError id="checkpoint-title-error" message={errors.title} className="mt-1" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[10rem_8rem_1fr_auto] sm:items-end">
+                <div>
+                    <InputLabel htmlFor="checkpoint-expected" value="Drawn (mm)" />
+                    <TextInput id="checkpoint-expected" type="number" min="0" step="1" value={data.expected_mm} onChange={(e) => setData('expected_mm', e.target.value)} placeholder="Optional" aria-invalid={!!errors.expected_mm} aria-describedby={errors.expected_mm ? 'checkpoint-expected-error' : undefined} className="mt-1 block w-full" />
+                    <InputError id="checkpoint-expected-error" message={errors.expected_mm} className="mt-1" />
+                </div>
+                <div>
+                    <InputLabel htmlFor="checkpoint-tolerance" value="Within (mm)" />
+                    <TextInput id="checkpoint-tolerance" type="number" min="0" step="1" value={data.tolerance_mm} onChange={(e) => setData('tolerance_mm', e.target.value)} placeholder="10" disabled={data.expected_mm === ''} aria-invalid={!!errors.tolerance_mm} aria-describedby={errors.tolerance_mm ? 'checkpoint-tolerance-error' : undefined} className="mt-1 block w-full" />
+                    <InputError id="checkpoint-tolerance-error" message={errors.tolerance_mm} className="mt-1" />
+                </div>
+                <label className="flex items-center gap-2 py-2.5 text-sm text-gray-300">
                     <input
                         type="checkbox"
                         checked={data.requires_photo}
@@ -230,11 +305,10 @@ function AddCheckpoint({ timelineId }) {
                     />
                     Needs a photo
                 </label>
-                <Button type="submit" disabled={processing || !data.title.trim()}>
+                <Button type="submit" disabled={processing || !data.title.trim()} className="justify-self-end">
                     {processing ? 'Adding...' : 'Add'}
                 </Button>
             </div>
-            <InputError id="checkpoint-title-error" message={errors.title} className="mt-1" />
         </form>
     );
 }
@@ -245,12 +319,23 @@ export default function Show({ timeline, checkpoints = [], photos = [], can = {}
     const days = milestoneDays(timeline.start_date, timeline.end_date);
     const status = timeline.status ? formatStatus(timeline.status) : '—';
     const signed = checkpoints.filter((c) => c.state === 'signed_off').length;
+    const checking = checkpoints.some((c) => c.photo_check?.status === 'checking');
+
+    // While Claude looks at a photo, look again every few seconds.
+    useEffect(() => {
+        if (!checking) return undefined;
+        const timer = setInterval(() => router.reload({ only: ['checkpoints'] }), 4000);
+        return () => clearInterval(timer);
+    }, [checking]);
 
     const act = {
-        signOff: useAction((c) => visit('post', route('checkpoints.sign-off', c.id)), {
-            confirm: (c) => ({ title: `Sign off "${c.title}"?`, message: 'You confirm this checkpoint is done as agreed.', confirmLabel: 'Sign off' }),
+        signOff: useAction((c) => visit('post', route('checkpoints.sign-off', c.id), c.out_of_tolerance ? { accept_deviation: true } : {}), {
+            confirm: (c) => (c.out_of_tolerance
+                ? { title: `Accept "${c.title}" as built?`, message: `It was measured ${Math.abs(c.deviation_mm)} mm off the drawing, more than the ${c.tolerance_mm} mm allowed. Signing off accepts it as it is.`, confirmLabel: 'Accept and sign off' }
+                : { title: `Sign off "${c.title}"?`, message: 'You confirm this checkpoint is done as agreed.', confirmLabel: 'Sign off' }),
             key: (c) => c.id,
         }),
+        checkPhoto: useAction((c) => visit('post', route('checkpoints.check-photo', c.id)), { key: (c) => c.id }),
         reopen: useAction((c) => visit('post', route('checkpoints.reopen', c.id)), {
             confirm: (c) => ({ title: `Reopen "${c.title}"?`, message: c.state === 'signed_off' ? 'Its sign-off is withdrawn too.' : 'It goes back to to do.', confirmLabel: 'Reopen' }),
             key: (c) => c.id,

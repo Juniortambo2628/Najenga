@@ -138,6 +138,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/checkpoints/{checkpoint}/complete', [\App\Http\Controllers\CheckpointController::class, 'complete'])->name('checkpoints.complete');
     Route::post('/checkpoints/{checkpoint}/reopen', [\App\Http\Controllers\CheckpointController::class, 'reopen'])->name('checkpoints.reopen');
     Route::post('/checkpoints/{checkpoint}/sign-off', [\App\Http\Controllers\CheckpointController::class, 'signOff'])->name('checkpoints.sign-off');
+    Route::post('/checkpoints/{checkpoint}/check-photo', [\App\Http\Controllers\CheckpointController::class, 'checkPhoto'])->name('checkpoints.check-photo');
     Route::delete('/checkpoints/{checkpoint}', [\App\Http\Controllers\CheckpointController::class, 'destroy'])->name('checkpoints.destroy');
 
     // A milestone's stage payment, released by the client (step 1.7)

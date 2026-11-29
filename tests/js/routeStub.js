@@ -13,6 +13,7 @@ export const TEST_ROUTES = {
     'calendar.index': '/calendar',
     'checkpoints.store': '/timelines/{timeline}/checkpoints',
     'checkpoints.update': '/checkpoints/{checkpoint}',
+    'checkpoints.check-photo': '/checkpoints/{checkpoint}/check-photo',
     'checkpoints.complete': '/checkpoints/{checkpoint}/complete',
     'checkpoints.reopen': '/checkpoints/{checkpoint}/reopen',
     'checkpoints.sign-off': '/checkpoints/{checkpoint}/sign-off',
