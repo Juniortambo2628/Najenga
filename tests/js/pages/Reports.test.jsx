@@ -15,7 +15,8 @@ vi.mock('@inertiajs/react', () => ({
 }));
 vi.mock('@/Layouts/AuthenticatedLayout', () => ({ default: ({ children }) => <div>{children}</div> }));
 
-import ReportsIndex, { weekLabel } from '../../../resources/js/Pages/Reports/Index';
+import ReportsIndex from '../../../resources/js/Pages/Reports/Index';
+import { weekLabel } from '../../../resources/js/Utils/formatDate';
 import ReportShow, { zoneLines } from '../../../resources/js/Pages/Reports/Show';
 import { setActiveProjectId } from '../../../resources/js/Utils/activeProject';
 

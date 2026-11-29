@@ -4,8 +4,7 @@ import { useEffect } from 'react';
 import DetailPage from '@/Components/DetailPage';
 import useAction, { visit } from '@/Hooks/useAction';
 import { formatCurrency, formatCurrencyCompact } from '@/Config/currencies';
-import formatDate, { shortDate } from '@/Utils/formatDate';
-import { weekLabel } from '@/Pages/Reports/Index';
+import formatDate, { shortDate, weekLabel } from '@/Utils/formatDate';
 
 const list = (items) => items.join('; ');
 
@@ -58,7 +57,7 @@ export default function ReportShow({ report, recipients = 0, can = {} }) {
             <DetailPage
                 title={`Week of ${shortDate(report.week_start)}`}
                 subtitle={report.project_name}
-                parent={{ label: 'Weekly reports', href: route('reports.index') }}
+                parent={{ label: 'Weekly Reports', href: route('reports.index') }}
                 summary={[
                     { label: 'Spent this week', value: formatCurrencyCompact(totals.spent ?? 0, currency), icon: 'fa-wallet', hint: totals.budget ? `${formatCurrency(totals.spent_to_date, currency)} of ${formatCurrency(totals.budget, currency)} to date` : undefined },
                     { label: 'Signed off', value: totals.checkpoints_signed_off ?? 0, icon: 'fa-clipboard-check', hint: 'Checkpoints this week' },
@@ -72,16 +71,15 @@ export default function ReportShow({ report, recipients = 0, can = {} }) {
                     rows: [
                         { label: 'Week', value: weekLabel(report.week_start, report.week_end) },
                         { label: 'Written up', value: report.status === 'written' ? 'By Claude, from the facts' : writing ? 'Being written' : 'Facts only' },
-                        { label: 'Sent', value: report.sent_at ? `${formatDate(report.sent_at)}, to ${report.sent_to} ${report.sent_to === 1 ? 'person' : 'people'}` : 'Not yet' },
+                        { label: 'Sent', value: report.sent_at ? `${formatDate(report.sent_at)}, to ${report.sent_to} ${report.sent_to === 1 ? 'person' : 'people'}` : 'Not sent yet' },
                     ],
                 }}
                 actions={[
                     can.update && { id: 'send', label: send.pending ? 'Sending...' : report.sent_at ? 'Send Again' : 'Send to the Team', icon: 'fa-paper-plane', onClick: () => send.run(), variant: 'primary', disabled: writing || send.pending },
                     can.update && { id: 'again', label: 'Write Again', icon: 'fa-rotate', onClick: () => again.run(), disabled: writing },
-                    { id: 'print', label: 'Print', icon: 'fa-print', onClick: () => window.print() },
                 ].filter(Boolean)}
             >
-                <div className="space-y-6">
+                <div className="space-y-8">
                     {writing && (
                         <p role="status" className="rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/70">
                             <i aria-hidden="true" className="fas fa-spinner fa-spin mr-2" />Claude is writing the week up from the facts below. It appears here when it's done, usually within a minute.
@@ -90,7 +88,7 @@ export default function ReportShow({ report, recipients = 0, can = {} }) {
                     {report.status === 'failed' && report.error && (
                         <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{report.error} The facts below are complete.</p>
                     )}
-                    {summary?.overall && <p className="whitespace-pre-wrap text-base leading-relaxed text-gray-200">{summary.overall}</p>}
+                    {summary?.overall && <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-200">{summary.overall}</p>}
 
                     {(facts.zones ?? []).map((zone) => {
                         const lines = zoneLines(zone, currency);

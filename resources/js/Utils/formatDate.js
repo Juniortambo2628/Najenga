@@ -20,5 +20,8 @@ export default function formatDate(value, options = { day: 'numeric', month: 'sh
 /** "Oct 20": for summary cards, with the year in the hint. */
 export const shortDate = (value) => formatDate(value, { day: 'numeric', month: 'short' });
 
+/** A week: "Nov 23 – Nov 29, 2026". */
+export const weekLabel = (start, end) => `${shortDate(start)} – ${formatDate(end)}`;
+
 /** "2026" */
 export const yearOf = (value) => formatDate(value, { year: 'numeric' });
