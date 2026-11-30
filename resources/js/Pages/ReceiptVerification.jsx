@@ -12,6 +12,11 @@ import { EXPENSE_CATEGORIES } from '@/Config/expenses';
 import { rootBreadcrumbs } from '@/Config/navigation';
 import useAction from '@/Hooks/useAction';
 import useActiveProjectId from '@/Hooks/useActiveProjectId';
+import UploadedFilePicker from '@/Components/UploadedFilePicker';
+
+/** A queue entry's file: a new upload, or a photo or document already in the project. */
+export const entryName = (entry) => entry.file?.name ?? entry.uploaded?.title ?? 'File';
+export const entryIsPdf = (entry) => (entry.file?.type ?? entry.uploaded?.mime_type) === 'application/pdf';
 
 const CATEGORIES = EXPENSE_CATEGORIES;
 
@@ -88,7 +93,7 @@ const expandEntry = (entry, result, projectId) => {
             status: 'document',
             document: result.document,
             docForm: documentForm(result.document, projectId),
-            result: { temp_path: result.document.temp_path },
+            result: { temp_path: result.document.temp_path, media: result.document.media || null },
         }];
     }
 
@@ -106,7 +111,7 @@ const expandEntry = (entry, result, projectId) => {
         duplicateOf: exp.duplicate_of || null,
         needsCheck: !!exp.needs_check,
         formData: mapExpenseToForm(exp, projectId),
-        result: { temp_path: exp.temp_path, extracted: exp },
+        result: { temp_path: exp.temp_path, media: exp.media || null, extracted: exp },
     }));
 };
 
@@ -162,6 +167,9 @@ export default function ReceiptVerification({ projects = [] }) {
     const [updateMatched, setUpdateMatched] = useState(false);
     const [rawText, setRawText] = useState('');
     const [currentTempPath, setCurrentTempPath] = useState('');
+    // A project file used in place, instead of a new upload's temp_path.
+    const [currentMedia, setCurrentMedia] = useState(null);
+    const [choosingUploaded, setChoosingUploaded] = useState(false);
     const [currentFileId, setCurrentFileId] = useState(null);
     // The latest queue, for reading it straight after a change.
     const queueRef = useRef(queue);
@@ -199,6 +207,29 @@ export default function ReceiptVerification({ projects = [] }) {
         setErrors({});
     };
 
+    /** Photos and documents already in the project, queued like new uploads (read in place, never copied). */
+    const addUploaded = (chosen) => {
+        // A file already in the queue isn't added again.
+        const queued = (f) => queueRef.current.some((e) => e.uploaded && e.uploaded.kind === f.kind && e.uploaded.id === f.id);
+        const picked = chosen.filter((f) => !queued(f));
+        const skipped = chosen.length - picked.length;
+        setErrors(skipped ? { analysis: `${skipped} file${skipped === 1 ? ' is' : 's are'} already in the queue.` } : {});
+        const newEntries = picked.map((f, i) => ({
+            id: `uploaded-${f.kind}-${f.id}-${Date.now()}-${i}`,
+            uploaded: f,
+            uploadedProjectId: defaultProjectId,
+            preview: f.mime_type === 'application/pdf' ? f.url : (f.url || f.thumb_url),
+            status: 'pending',
+            result: null,
+            formData: { ...emptyForm },
+            rawText: '',
+            tempPath: '',
+        }));
+        setQueue(prev => [...prev, ...newEntries]);
+        setBulkMode(queueRef.current.length + newEntries.length > 1);
+        setChoosingUploaded(false);
+    };
+
     const removeFromFileQueue = (id) => {
         setQueue(prev => prev.filter(e => e.id !== id));
     };
@@ -225,7 +256,7 @@ export default function ReceiptVerification({ projects = [] }) {
         const current = queueRef.current;
         const entry = current.find(e => e.id === entryId);
         if (!entry) return { next: current, added: [] };
-        const added = expandEntry(entry, result, defaultProjectId);
+        const added = expandEntry(entry, result, entry.uploadedProjectId || defaultProjectId);
         const next = current.flatMap(e => e.id === entryId ? added : [e]);
         queueRef.current = next;
         setQueue(next);
@@ -248,6 +279,7 @@ export default function ReceiptVerification({ projects = [] }) {
         setUpdateMatched(!!entry.updateMatched);
         setRawText(entry.rawText || '');
         setCurrentTempPath(entry.result?.temp_path || '');
+        setCurrentMedia(entry.result?.media || null);
         if (entry.formData) setFormData(entry.formData);
     };
 
@@ -256,14 +288,23 @@ export default function ReceiptVerification({ projects = [] }) {
         setProcessing(true);
         setErrors({});
 
-        const data = new FormData();
-        data.append('receipt', entry.file);
-        if (defaultProjectId) data.append('project_id', defaultProjectId);
-
         try {
-            const response = await axios.post('/receipts/analyze', data, getAxiosConfig({
-                'Content-Type': 'multipart/form-data'
-            }));
+            let response;
+            if (entry.uploaded) {
+                // A project file: read in place; the bulk read's one result in analyze's shape.
+                const bulk = await axios.post('/receipts/analyze-uploaded-bulk', {
+                    project_id: entry.uploadedProjectId,
+                    files: [{ kind: entry.uploaded.kind, id: entry.uploaded.id }],
+                }, getAxiosConfig());
+                response = { data: bulk.data.results?.[0] || { success: false } };
+            } else {
+                const data = new FormData();
+                data.append('receipt', entry.file);
+                if (defaultProjectId) data.append('project_id', defaultProjectId);
+                response = await axios.post('/receipts/analyze', data, getAxiosConfig({
+                    'Content-Type': 'multipart/form-data'
+                }));
+            }
 
             if (response.data.success) {
                 const { next, added } = applyResult(entry.id, response.data);
@@ -295,23 +336,45 @@ export default function ReceiptVerification({ projects = [] }) {
             return;
         }
 
-        const data = new FormData();
-        pending.forEach((entry) => data.append('receipts[]', entry.file));
-        if (defaultProjectId) data.append('project_id', defaultProjectId);
+        // New uploads go up as files; project files are read in place, by project.
+        const uploads = pending.filter((entry) => !entry.uploaded);
+        const projectFiles = pending.filter((entry) => entry.uploaded);
+        const byProject = projectFiles.reduce((groups, entry) => ({ ...groups, [entry.uploadedProjectId]: [...(groups[entry.uploadedProjectId] || []), entry] }), {});
 
         try {
-            const response = await axios.post('/receipts/analyze-bulk', data, getAxiosConfig({
-                'Content-Type': 'multipart/form-data',
-            }));
+            // Each request stands alone: one failing marks only its own files.
+            const resultFor = new Map();
+            const read = async (entries, send) => {
+                try {
+                    const response = await send();
+                    (response.data.results || []).forEach((r) => entries[r.index] && resultFor.set(entries[r.index].id, r));
+                } catch (error) {
+                    const message = error.response?.data?.message || 'Failed to analyze receipts.';
+                    entries.forEach((entry) => resultFor.set(entry.id, { success: false, message }));
+                }
+            };
+            if (uploads.length) {
+                const data = new FormData();
+                uploads.forEach((entry) => data.append('receipts[]', entry.file));
+                if (defaultProjectId) data.append('project_id', defaultProjectId);
+                await read(uploads, () => axios.post('/receipts/analyze-bulk', data, getAxiosConfig({
+                    'Content-Type': 'multipart/form-data',
+                })));
+            }
+            for (const [projectId, entries] of Object.entries(byProject)) {
+                await read(entries, () => axios.post('/receipts/analyze-uploaded-bulk', {
+                    project_id: projectId,
+                    files: entries.map((entry) => ({ kind: entry.uploaded.kind, id: entry.uploaded.id })),
+                }, getAxiosConfig()));
+            }
 
-            const byIndex = new Map((response.data.results || []).map((r) => [r.index, r]));
             const toMatch = [];
             let failed = 0;
             let firstShown = null;
             let latest = queueRef.current;
 
-            pending.forEach((entry, position) => {
-                const result = byIndex.get(position);
+            pending.forEach((entry) => {
+                const result = resultFor.get(entry.id);
 
                 if (!result || !result.success) {
                     failed += 1;
@@ -381,6 +444,7 @@ export default function ReceiptVerification({ projects = [] }) {
         setQueue(prev => prev.map((e, i) => i === currentIndex ? { ...e, status: 'ready', formData: form } : e));
         setFormData(form);
         setCurrentTempPath(entry.result.temp_path);
+        setCurrentMedia(entry.result.media || null);
     };
 
     /** A suggested to-do or meeting found in the file: add it, or let it go. */
@@ -416,6 +480,7 @@ export default function ReceiptVerification({ projects = [] }) {
             setUpdateMatched(false);
             setRawText('');
             setCurrentTempPath('');
+            setCurrentMedia(null);
             setCurrentFileId(null);
 
             const nextPending = queue.findIndex((e) => e.status === 'pending' && e.id !== currentFileId);
@@ -429,7 +494,7 @@ export default function ReceiptVerification({ projects = [] }) {
     const handleSave = (e) => {
         e.preventDefault();
         setErrors({});
-        save.run({ ...formData, project_id: formData.project_id || null, update_matched: updateMatched, temp_path: currentTempPath });
+        save.run({ ...formData, project_id: formData.project_id || null, update_matched: updateMatched, ...(currentMedia ? { media: currentMedia } : { temp_path: currentTempPath }) });
     };
 
     const saveAll = useAction((expenses) => axios.post('/receipts/store-bulk', { expenses }, getAxiosConfig()), {
@@ -465,7 +530,7 @@ export default function ReceiptVerification({ projects = [] }) {
 
         const expenses = readyEntries.map(e => ({
             ...e.formData,
-            temp_path: e.result.temp_path,
+            ...(e.result.media ? { media: e.result.media } : { temp_path: e.result.temp_path }),
             ocr_source: e.result.extracted ? 'local-tesseract' : 'unknown',
             update_matched: !!e.updateMatched,
         }));
@@ -532,6 +597,23 @@ export default function ReceiptVerification({ projects = [] }) {
                                 className="absolute inset-0 opacity-0 cursor-pointer"
                             />
                         </div>
+                        {defaultProjectId ? (
+                            <button type="button" onClick={() => setChoosingUploaded(true)} className="text-sm text-[#DC143C] hover:text-white">
+                                <i aria-hidden="true" className="fas fa-folder-open mr-1.5" />Or use files already uploaded
+                            </button>
+                        ) : (
+                            <p className="text-xs text-white/50">To use files already uploaded, pick the project in the switcher: the files come from it.</p>
+                        )}
+                        {defaultProjectId && (
+                            <UploadedFilePicker
+                                show={choosingUploaded}
+                                projectId={defaultProjectId}
+                                title="Use files already uploaded as receipts"
+                                multiple
+                                onPick={addUploaded}
+                                onClose={() => setChoosingUploaded(false)}
+                            />
+                        )}
 
                         {/* Bulk Actions */}
                         {queue.length > 0 && (
@@ -573,7 +655,7 @@ export default function ReceiptVerification({ projects = [] }) {
                                             : 'bg-black/30 border-white/5 hover:bg-white/5'
                                     }`}
                                 >
-                                    {entry.file?.type === 'application/pdf' ? (
+                                    {entryIsPdf(entry) ? (
                                         <span aria-hidden="true" className="w-10 h-10 rounded bg-white/5 flex items-center justify-center flex-shrink-0">
                                             <i className="fas fa-file-pdf text-gray-400"></i>
                                         </span>
@@ -586,7 +668,7 @@ export default function ReceiptVerification({ projects = [] }) {
                                         aria-current={currentIndex === idx ? 'true' : undefined}
                                         className="flex-1 min-w-0 text-left disabled:cursor-default"
                                     >
-                                        <span className="block text-white truncate text-xs">{entry.file.name}</span>
+                                        <span className="block text-white truncate text-xs">{entryName(entry)}{entry.uploaded && <span className="text-white/45"> (already uploaded)</span>}</span>
                                         <span className={`block text-xs ${
                                             entry.status === 'saved' || entry.status === 'filed' ? 'text-green-400' :
                                             entry.status === 'ready' ? 'text-blue-400' :
@@ -606,7 +688,7 @@ export default function ReceiptVerification({ projects = [] }) {
                                     </button>
                                     <button
                                         onClick={(e) => { e.stopPropagation(); removeFromFileQueue(entry.id); }}
-                                        aria-label={`Remove ${entry.file?.name || 'file'} from queue`}
+                                        aria-label={`Remove ${entryName(entry)} from queue`}
                                         className="text-gray-400 hover:text-red-400 text-xs"
                                     >
                                         <i aria-hidden="true" className="fas fa-times"></i>
@@ -621,7 +703,7 @@ export default function ReceiptVerification({ projects = [] }) {
                         {currentIndex >= 0 && queue[currentIndex] ? (
                             <>
                                 <div className="bg-black/50 border border-white/10 rounded-2xl p-4 backdrop-blur-sm">
-                                    {queue[currentIndex].file?.type === 'application/pdf' ? (
+                                    {entryIsPdf(queue[currentIndex]) ? (
                                         <iframe src={queue[currentIndex].preview} className="w-full h-[400px] rounded-lg" title="Receipt PDF" />
                                     ) : (
                                         <img loading="lazy" decoding="async"  src={queue[currentIndex].preview} alt="Receipt Preview" className="w-full max-h-[400px] object-contain rounded-lg" />
@@ -757,43 +839,52 @@ export default function ReceiptVerification({ projects = [] }) {
                                     </ul>
                                 )}
 
-                                <div>
-                                    <InputLabel htmlFor="receiptverification-doc-title" value="Document title" />
-                                    <TextInput
-                                        id="receiptverification-doc-title"
-                                        aria-invalid={!!errors.doc_title}
-                                        aria-describedby={errors.doc_title ? 'receiptverification-doc-title-error' : undefined}
-                                        value={current.docForm.title}
-                                        onChange={(e) => updateDocField('title', e.target.value)}
-                                        className="mt-1 block w-full"
-                                    />
-                                    <InputError id="receiptverification-doc-title-error" message={errors.doc_title} className="mt-1" />
-                                </div>
+                                {current.uploaded ? (
+                                    // Already in the project: nothing to file, and no copy made.
+                                    <p className="text-xs text-gray-400">This file is already in the project&apos;s {current.uploaded.kind === 'photo' ? 'photos' : 'documents'}, so there&apos;s nothing to file. If it&apos;s paid, record it as an expense.</p>
+                                ) : (
+                                    <>
+                                    <div>
+                                        <InputLabel htmlFor="receiptverification-doc-title" value="Document title" />
+                                        <TextInput
+                                            id="receiptverification-doc-title"
+                                            aria-invalid={!!errors.doc_title}
+                                            aria-describedby={errors.doc_title ? 'receiptverification-doc-title-error' : undefined}
+                                            value={current.docForm.title}
+                                            onChange={(e) => updateDocField('title', e.target.value)}
+                                            className="mt-1 block w-full"
+                                        />
+                                        <InputError id="receiptverification-doc-title-error" message={errors.doc_title} className="mt-1" />
+                                    </div>
 
-                                <div>
-                                    <InputLabel htmlFor="receiptverification-doc-project" value="Project" />
-                                    <SelectInput
-                                        id="receiptverification-doc-project"
-                                        aria-invalid={!!errors.doc_project_id}
-                                        aria-describedby={errors.doc_project_id ? 'receiptverification-doc-project-error' : undefined}
-                                        value={current.docForm.project_id || ''}
-                                        onChange={(e) => updateDocField('project_id', e.target.value)}
-                                        className="mt-1 block w-full"
-                                    >
-                                        <option value="">Choose a project</option>
-                                        {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-                                    </SelectInput>
-                                    <InputError id="receiptverification-doc-project-error" message={errors.doc_project_id} className="mt-1" />
-                                </div>
+                                    <div>
+                                        <InputLabel htmlFor="receiptverification-doc-project" value="Project" />
+                                        <SelectInput
+                                            id="receiptverification-doc-project"
+                                            aria-invalid={!!errors.doc_project_id}
+                                            aria-describedby={errors.doc_project_id ? 'receiptverification-doc-project-error' : undefined}
+                                            value={current.docForm.project_id || ''}
+                                            onChange={(e) => updateDocField('project_id', e.target.value)}
+                                            className="mt-1 block w-full"
+                                        >
+                                            <option value="">Choose a project</option>
+                                            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                                        </SelectInput>
+                                        <InputError id="receiptverification-doc-project-error" message={errors.doc_project_id} className="mt-1" />
+                                    </div>
+                                    </>
+                                )}
 
                                 <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
-                                    <Button variant="secondary" type="button" onClick={() => recordDocumentAsExpense(current)}>
+                                    <Button variant={current.uploaded ? undefined : 'secondary'} type="button" onClick={() => recordDocumentAsExpense(current)}>
                                         It's paid: record as expense
                                     </Button>
-                                    <Button type="button" disabled={processing} onClick={() => { setErrors({}); fileDocument.run(current); }}>
-                                        <i aria-hidden="true" className="fas fa-folder-plus mr-1"></i>
-                                        {fileDocument.pending ? 'Filing...' : 'File under Documents'}
-                                    </Button>
+                                    {current.uploaded ? null : (
+                                        <Button type="button" disabled={processing} onClick={() => { setErrors({}); fileDocument.run(current); }}>
+                                            <i aria-hidden="true" className="fas fa-folder-plus mr-1"></i>
+                                            {fileDocument.pending ? 'Filing...' : 'File under Documents'}
+                                        </Button>
+                                    )}
                                 </div>
 
                                 {errors.doc_save && (

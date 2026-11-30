@@ -40,8 +40,12 @@ class StoreBulkReceiptRequest extends FormRequest
             'expenses.*.reference_number'=> 'nullable|string',
             'expenses.*.purpose'         => 'nullable|string',
             'expenses.*.category'        => 'nullable|string',
-            'expenses.*.project_id'      => 'nullable|exists:projects,id,deleted_at,NULL',
-            'expenses.*.temp_path'       => ['required', 'string', 'regex:' . StoreReceiptRequest::TEMP_PATH],
+            'expenses.*.project_id'      => 'nullable|required_with:expenses.*.media|exists:projects,id,deleted_at,NULL',
+            'expenses.*.temp_path'       => ['required_without:expenses.*.media', 'nullable', 'string', 'regex:' . StoreReceiptRequest::TEMP_PATH],
+            'expenses.*.media'           => 'nullable|array',
+            'expenses.*.media.kind'      => 'required_with:expenses.*.media|in:photo,document',
+            'expenses.*.media.id'        => 'required_with:expenses.*.media|integer',
+            'expenses.*.media.part'      => 'nullable|integer|min:0|max:50',
             'expenses.*.update_matched'  => 'sometimes|boolean',
         ];
     }

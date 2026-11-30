@@ -19,15 +19,19 @@ const FILTERS = [
  * The project's PDFs and images already uploaded (its documents and photos),
  * to pick one: search, show documents or photos, then "Use This File".
  * `onPick` gets { kind: 'document'|'photo', id, title, mime_type, url, thumb_url }.
- * `pending` while the chosen file is being used. Inside a dialog it is
+ * `pending` while the chosen file is being used. With `multiple`, several
+ * can be ticked and `onPick` gets them as a list. Inside a dialog it is
  * UploadedFilePicker; inside a page or a dialog's tab, on its own.
  */
-export function UploadedFileList({ projectId, imagesOnly = false, onPick, onCancel, active = true, pending = false }) {
+export function UploadedFileList({ projectId, imagesOnly = false, multiple = false, onPick, onCancel, active = true, pending = false }) {
     const [files, setFiles] = useState(null);
     const [failed, setFailed] = useState(false);
     const [filter, setFilter] = useState('all');
     const [search, setSearch] = useState('');
     const [chosen, setChosen] = useState(null);
+    const [ticked, setTicked] = useState([]);
+    const isTicked = (file) => ticked.some((t) => t.kind === file.kind && t.id === file.id);
+    const toggle = (file) => setTicked((list) => (isTicked(file) ? list.filter((t) => !(t.kind === file.kind && t.id === file.id)) : [...list, file]));
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
@@ -36,6 +40,7 @@ export function UploadedFileList({ projectId, imagesOnly = false, onPick, onCanc
         setFiles(null);
         setFailed(false);
         setChosen(null);
+        setTicked([]);
         axios.get(route('projects.uploaded-files', projectId))
             .then((res) => live && setFiles(res.data.files || []))
             .catch(() => live && setFailed(true));
@@ -91,16 +96,16 @@ export function UploadedFileList({ projectId, imagesOnly = false, onPick, onCanc
                     ) : 'No file matches.'}
                 </p>
             ) : (
-                <div role="radiogroup" aria-label="Files" className="grid max-h-[22rem] grid-cols-3 gap-3 overflow-y-auto sm:grid-cols-4">
+                <div role={multiple ? 'group' : 'radiogroup'} aria-label="Files" className="grid max-h-[22rem] grid-cols-3 gap-3 overflow-y-auto sm:grid-cols-4">
                     {shown.map((file) => {
-                        const selected = chosen && chosen.kind === file.kind && chosen.id === file.id;
+                        const selected = multiple ? isTicked(file) : chosen && chosen.kind === file.kind && chosen.id === file.id;
                         return (
                             <button
                                 key={`${file.kind}-${file.id}`}
                                 type="button"
-                                role="radio"
+                                role={multiple ? 'checkbox' : 'radio'}
                                 aria-checked={!!selected}
-                                onClick={() => setChosen(selected ? null : file)}
+                                onClick={() => (multiple ? toggle(file) : setChosen(selected ? null : file))}
                                 className={`flex flex-col overflow-hidden rounded-xl bg-white/5 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${selected ? 'ring-2 ring-[#DC143C]' : 'hover:bg-white/10'}`}
                             >
                                 <span className="flex aspect-square items-center justify-center bg-black/20">
@@ -120,7 +125,13 @@ export function UploadedFileList({ projectId, imagesOnly = false, onPick, onCanc
 
             <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
                 <Button variant="secondary" onClick={onCancel} type="button">Cancel</Button>
-                <Button type="button" onClick={() => chosen && onPick(chosen)} disabled={!chosen || pending}>{pending ? 'Using...' : 'Use This File'}</Button>
+                {multiple ? (
+                    <Button type="button" onClick={() => onPick(ticked)} disabled={ticked.length === 0 || pending}>
+                        {pending ? 'Using...' : ticked.length > 1 ? `Use These ${ticked.length} Files` : 'Use This File'}
+                    </Button>
+                ) : (
+                    <Button type="button" onClick={() => chosen && onPick(chosen)} disabled={!chosen || pending}>{pending ? 'Using...' : 'Use This File'}</Button>
+                )}
             </div>
         </div>
     );
@@ -131,12 +142,12 @@ export function UploadedFileList({ projectId, imagesOnly = false, onPick, onCanc
  * a floor plan. The page closes it once the chosen file is used (`pending`
  * meanwhile), so a failure leaves it open to choose again.
  */
-export default function UploadedFilePicker({ show, projectId, title = 'Use a file already uploaded', imagesOnly = false, pending = false, onPick, onClose }) {
+export default function UploadedFilePicker({ show, projectId, title = 'Use a file already uploaded', imagesOnly = false, multiple = false, pending = false, onPick, onClose }) {
     return (
         <Modal show={show} onClose={onClose} maxWidth="2xl">
             <div className="p-8">
                 <h2 className="text-xl font-bold text-white mb-6">{title}</h2>
-                <UploadedFileList active={show} projectId={projectId} imagesOnly={imagesOnly} pending={pending} onPick={onPick} onCancel={onClose} />
+                <UploadedFileList active={show} projectId={projectId} imagesOnly={imagesOnly} multiple={multiple} pending={pending} onPick={onPick} onCancel={onClose} />
             </div>
         </Modal>
     );

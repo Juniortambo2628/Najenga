@@ -158,4 +158,51 @@ class UploadedFilesTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'client']))
             ->postJson('/receipts/analyze-uploaded', ['project_id' => $this->project->id, 'kind' => 'photo', 'id' => $photo->id])->assertForbidden();
     }
+
+    public function test_receipt_verification_reads_project_files_and_saves_them_without_copies(): void
+    {
+        $ocr = $this->createMock(\App\Services\OcrService::class);
+        $ocr->method('extractText')->willReturn([
+            'success' => true,
+            'text' => 'QA1B23CDEF Confirmed. Ksh4,350.00 paid to KAMAU HARDWARE. on 5/11/26 at 10:02 AM. New M-PESA balance is Ksh12,000.00. Transaction cost, Ksh0.00.',
+            'source' => 'test-fixture',
+        ]);
+        $this->app->instance(\App\Services\OcrService::class, $ocr);
+        $photo = $this->photo();
+        $before = Media::count();
+
+        $result = $this->actingAs($this->owner)->postJson('/receipts/analyze-uploaded-bulk', [
+            'project_id' => $this->project->id,
+            'files' => [['kind' => 'photo', 'id' => $photo->id]],
+        ])->assertOk()->json('results.0');
+        $this->assertTrue($result['success']);
+        $expense = $result['expenses'][0];
+        $this->assertNull($expense['temp_path']);
+        $this->assertSame(['kind' => 'photo', 'id' => $photo->id, 'part' => 0], $expense['media']);
+
+        $this->actingAs($this->owner)->postJson('/receipts/store-bulk', ['expenses' => [[
+            'title' => 'Kamau Hardware',
+            'amount' => $expense['amount'],
+            'expense_date' => $expense['expense_date'],
+            'reference_number' => $expense['reference_number'],
+            'project_id' => $this->project->id,
+            'media' => $expense['media'],
+        ]]])->assertOk()->assertJsonPath('count', 1);
+
+        $saved = Expense::where('reference_number', 'QA1B23CDEF')->firstOrFail();
+        $this->assertSame($photo->getFirstMedia('photos')->id, $saved->receipt_media_id);
+        $this->assertSame($before, Media::count());
+        $this->assertNotNull($saved->receipt()->first());
+        $this->assertSame(4350.0, (float) $saved->receipt()->first()->extracted_amount);
+
+        // A file needs its project, and another project's file is no receipt here.
+        $this->actingAs($this->owner)->postJson('/receipts/store', [
+            'title' => 'X', 'expense_date' => '2026-11-05', 'media' => ['kind' => 'photo', 'id' => $photo->id],
+        ])->assertJsonValidationErrors('project_id');
+        $other = $this->photo(Project::factory()->create());
+        $this->actingAs($this->owner)->postJson('/receipts/analyze-uploaded-bulk', [
+            'project_id' => $this->project->id,
+            'files' => [['kind' => 'photo', 'id' => $other->id]],
+        ])->assertOk()->assertJsonPath('results.0.success', false);
+    }
 }

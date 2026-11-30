@@ -157,6 +157,7 @@
     "receipts.analyze": "/receipts/analyze",
     "receipts.analyze-bulk": "/receipts/analyze-bulk",
     "receipts.analyze-uploaded": "/receipts/analyze-uploaded",
+    "receipts.analyze-uploaded-bulk": "/receipts/analyze-uploaded-bulk",
     "receipts.destroy": "/receipts/{receipt}",
     "receipts.edit": "/receipts/{receipt}/edit",
     "receipts.file-document": "/receipts/file-document",

@@ -18,7 +18,7 @@ const ALLOWED_FILES = [
     'Layouts/KitAuth.jsx', // the sign-in pages' client for the kit's auth API
 ];
 // OCR analysis posts files but saves nothing.
-const ALLOWED_URLS = ['/receipts/analyze', '/receipts/analyze-bulk'];
+const ALLOWED_URLS = ['/receipts/analyze', '/receipts/analyze-bulk', '/receipts/analyze-uploaded-bulk'];
 
 function sources(dir) {
     return readdirSync(dir).flatMap((name) => {
