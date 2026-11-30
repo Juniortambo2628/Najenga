@@ -84,6 +84,47 @@ class ReceiptController extends Controller
     }
 
     /**
+     * Read a photo or document already uploaded to the project, in place: no
+     * copy is made. The expense sheet fills a row from it, then links that
+     * file as the row's receipt.
+     */
+    public function analyzeUploaded(Request $request, \App\Services\UploadedFiles $files)
+    {
+        $data = $request->validate([
+            'project_id' => 'required|integer|exists:projects,id,deleted_at,NULL',
+            'kind' => 'required|in:photo,document',
+            'id' => 'required|integer',
+        ]);
+        $this->authorize('view', \App\Models\Project::findOrFail($data['project_id']));
+
+        $media = $files->media($request->user(), $data['kind'], (int) $data['id'], (int) $data['project_id']);
+        if (! $media || ! \App\Services\UploadedFiles::isImageOrPdf($media->mime_type)) {
+            return response()->json(['success' => false, 'message' => 'Choose a photo or a PDF or image document of this project.'], 422);
+        }
+
+        $ocr = $this->ocr->extractText($media->getPath());
+        if (! ($ocr['success'] ?? false)) {
+            return response()->json(['success' => false, 'message' => $ocr['message'] ?? 'The file couldn\'t be read.'], 422);
+        }
+        $text = $ocr['text'] ?? '';
+        $first = $this->reader->read($text, $ocr['alternatives'] ?? [])['expenses'][0] ?? null;
+
+        return response()->json([
+            'success' => true,
+            'text' => $text,
+            'extracted' => $first ? [
+                'title' => $first['title'],
+                'amount' => $first['amount'],
+                'recipient' => $first['recipient'],
+                'date' => $first['date'],
+                'time' => $first['time'],
+                'reference_number' => $first['reference_number'],
+                'payment_method' => $first['payment_method'],
+            ] : null,
+        ]);
+    }
+
+    /**
      * Read one uploaded file: what it is (payments, a flight ticket, a
      * receipt, or an invoice / quotation to file as a document), and an
      * expense for each payment in it. Each expense gets its own copy of
