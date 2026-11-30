@@ -16,7 +16,9 @@ use Illuminate\Notifications\Notification;
  * (META_WHATSAPP_REMINDER_TEMPLATE) outside it, and nothing when there is no
  * template — the email still goes.
  *
- * A notification sent this way has toWhatsApp(): ['text' => …, 'params' => […]].
+ * A notification sent this way has toWhatsApp(): ['text' => …, 'params' => […]],
+ * and 'template' when it has its own (else the reminder template); params
+ * null means plain text inside the window only.
  */
 class WhatsAppChannel
 {
@@ -52,7 +54,7 @@ class WhatsAppChannel
             return false;
         }
 
-        $template = config('services.meta.whatsapp_reminder_template');
+        $template = $message['template'] ?? config('services.meta.whatsapp_reminder_template');
         if (! $template) {
             return false;
         }

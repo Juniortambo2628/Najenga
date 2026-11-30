@@ -27,6 +27,14 @@ Schedule::command('whatsapp:send-weekly-digest')
     ->onOneServer()
     ->withoutOverlapping();
 
+// Last week's report for projects that send theirs by themselves: Mondays
+// before the working day starts where people are.
+Schedule::command('reports:send-weekly')
+    ->weeklyOn(1, '06:47')
+    ->timezone(config('app.display_timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
+
 // Reminders before meetings, site visits, flights and timed to-dos.
 Schedule::command('reminders:send')
     ->everyFiveMinutes()

@@ -3,13 +3,12 @@
 namespace App\Jobs;
 
 use App\Models\WeeklyReport;
-use App\Services\Reports\WeeklyReportWriter;
+use App\Services\Reports\WeeklyReports;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Throwable;
 
 /** Claude writes a weekly report up from its facts. */
 class WriteWeeklyReport implements ShouldQueue
@@ -24,16 +23,8 @@ class WriteWeeklyReport implements ShouldQueue
     {
     }
 
-    public function handle(WeeklyReportWriter $writer): void
+    public function handle(WeeklyReports $reports): void
     {
-        try {
-            $summary = $writer->write($this->report->facts);
-        } catch (Throwable $e) {
-            $this->report->update(['status' => 'failed', 'error' => $e->getMessage()]);
-
-            return;
-        }
-
-        $this->report->update(['status' => 'written', 'summary' => $summary, 'error' => null]);
+        $reports->writeUp($this->report);
     }
 }

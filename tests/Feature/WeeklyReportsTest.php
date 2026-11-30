@@ -129,7 +129,7 @@ class WeeklyReportsTest extends TestCase
             }
         };
 
-        (new WriteWeeklyReport($report))->handle($writer);
+        (new WriteWeeklyReport($report))->handle(new \App\Services\Reports\WeeklyReports($writer));
 
         $report->refresh();
         $this->assertSame('written', $report->status);
@@ -179,5 +179,47 @@ class WeeklyReportsTest extends TestCase
         $this->actingAs($this->viewer)->post('/reports', ['project_id' => $this->project->id])->assertForbidden();
         $this->actingAs($stranger)->get("/reports/{$report->id}")->assertForbidden();
         $this->actingAs($stranger)->getJson('/reports', ['X-Kit-Page' => 'true'])->assertJsonCount(0, 'props.reports');
+    }
+
+    public function test_only_owners_turn_the_monday_report_on(): void
+    {
+        $this->actingAs($this->viewer)->patch("/projects/{$this->project->id}/weekly-reports", ['auto' => true])->assertForbidden();
+        $this->actingAs($this->owner)->patch("/projects/{$this->project->id}/weekly-reports", ['auto' => true])->assertSessionHas('success');
+
+        $this->assertTrue($this->project->fresh()->weekly_report_auto);
+        $this->actingAs($this->owner)->getJson('/reports', ['X-Kit-Page' => 'true'])->assertJsonPath('props.automatic', [$this->project->id]);
+    }
+
+    public function test_monday_sends_last_weeks_report_for_projects_that_asked_once(): void
+    {
+        config(['services.anthropic.key' => null]);
+        Notification::fake();
+        $this->project->update(['weekly_report_auto' => true]);
+        $other = Project::factory()->create(['client_id' => $this->owner->id]);
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 06:47:00'));
+
+        $this->artisan('reports:send-weekly')->assertSuccessful();
+        $this->artisan('reports:send-weekly')->assertSuccessful();
+
+        $reports = WeeklyReport::where('project_id', $this->project->id)->get();
+        $this->assertCount(1, $reports);
+        $this->assertSame('2026-11-23', $reports[0]->week_start->toDateString());
+        $this->assertNotNull($reports[0]->sent_at);
+        $this->assertSame(0, WeeklyReport::where('project_id', $other->id)->count());
+        Notification::assertSentToTimes($this->owner, WeeklyReportNotification::class, 1);
+    }
+
+    public function test_with_a_report_template_whatsapp_reaches_people_outside_the_window(): void
+    {
+        config(['services.meta.whatsapp_access_token' => 't', 'services.meta.whatsapp_phone_number_id' => '1', 'services.meta.whatsapp_report_template' => 'weekly_report']);
+        $this->owner->forceFill(['whatsapp_verified_at' => now(), 'phone' => '254700000000'])->save();
+        $report = WeeklyReport::create(['project_id' => $this->project->id, 'week_start' => '2026-11-23', 'week_end' => '2026-11-29', 'facts' => ['zones' => []], 'summary' => ['overall' => "A busy week.\nTiles bought.", 'zones' => []], 'status' => 'written']);
+        $notification = new WeeklyReportNotification($report);
+
+        $this->assertContains(WhatsAppChannel::class, $notification->via($this->owner->fresh()));
+        $message = $notification->toWhatsApp($this->owner);
+        $this->assertSame('weekly_report', $message['template']);
+        $this->assertSame('A busy week. Tiles bought.', $message['params'][1]);
+        $this->assertCount(3, $message['params']);
     }
 }

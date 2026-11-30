@@ -161,6 +161,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/reports', [\App\Http\Controllers\ReportController::class, 'store'])->name('reports.store');
     Route::get('/reports/{report}', [\App\Http\Controllers\ReportController::class, 'show'])->name('reports.show');
     Route::post('/reports/{report}/send', [\App\Http\Controllers\ReportController::class, 'send'])->name('reports.send');
+    Route::patch('/projects/{project}/weekly-reports', [\App\Http\Controllers\ReportController::class, 'automatic'])->name('reports.automatic');
 
     // Zones: a project's parts (docs/plan-drawings.md, phase 1)
     Route::get('/zones', [\App\Http\Controllers\ZoneController::class, 'index'])->name('zones.index');

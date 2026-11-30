@@ -77,6 +77,7 @@ export default function ReportShow({ report, recipients = 0, can = {} }) {
                 actions={[
                     can.update && { id: 'send', label: send.pending ? 'Sending...' : report.sent_at ? 'Send Again' : 'Send to the Team', icon: 'fa-paper-plane', onClick: () => send.run(), variant: 'primary', disabled: writing || send.pending },
                     can.update && { id: 'again', label: 'Write Again', icon: 'fa-rotate', onClick: () => again.run(), disabled: writing },
+                    { id: 'print', label: 'Print', icon: 'fa-print', onClick: () => window.print() },
                 ].filter(Boolean)}
             >
                 <div className="space-y-8">

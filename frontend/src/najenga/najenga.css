@@ -388,3 +388,55 @@
   --okjt-auth-placeholder: #A8998F;
   --okjt-auth-card: #FBF9F7;
 }
+
+/*
+ * Printing a page (a weekly report, a zone, a milestone): the page itself on
+ * white paper, without the sidebar, header, floating toolbar or toasts, and
+ * without the screen's fixed heights and scroll areas, so long pages flow
+ * onto more sheets.
+ */
+@media print {
+  .admin-sidebar,
+  #header,
+  [role="toolbar"],
+  [data-rht-toaster] {
+    display: none !important;
+  }
+  html,
+  body,
+  #root,
+  #root > .min-h-screen {
+    background: #fff !important;
+  }
+  #root > .min-h-screen > div {
+    margin-left: 0 !important;
+  }
+  #main-content {
+    padding: 0 !important;
+  }
+  #main-content,
+  #main-content * {
+    color: #111 !important;
+    background-color: transparent !important;
+    border-color: #d4d4d8 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  #main-content [data-layout],
+  #main-content [data-layout] * {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  #main-content [data-layout] > div {
+    display: block !important;
+  }
+  #main-content section,
+  #main-content li {
+    break-inside: avoid;
+  }
+  #main-content a {
+    text-decoration: none !important;
+  }
+}

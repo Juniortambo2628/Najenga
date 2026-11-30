@@ -134,6 +134,7 @@ export const TEST_ROUTES = {
     'receipts.store-bulk': '/receipts/store-bulk',
     'receipts.update': '/receipts/{receipt}',
     'register': '/register',
+    'reports.automatic': '/projects/{project}/weekly-reports',
     'reports.index': '/reports',
     'reports.send': '/reports/{report}/send',
     'reports.show': '/reports/{report}',
