@@ -89,7 +89,7 @@ const GROUPS = FEATURE_GROUPS.map((group) => ({
 /** "About Najenga" panel overlapping the bottom of the hero. */
 function HeroPanel() {
   return (
-    <div className="grid gap-4 rounded-[2rem] bg-white/85 p-4 shadow-[0_40px_90px_-40px_color-mix(in_srgb,var(--color-ink)_60%,transparent)] backdrop-blur-xl sm:p-5 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 rounded-[2rem] bg-white/85 p-4 shadow-[0_40px_90px_-40px_color-mix(in_srgb,var(--color-ink)_60%,transparent)] backdrop-blur-xl sm:p-5 lg:grid-cols-4">
       <div className="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-white to-tint p-6 sm:p-8 lg:col-span-2">
         <Eyebrow>About Najenga</Eyebrow>
         <h2 className="mt-6 !font-display text-4xl !font-light leading-[1.02] tracking-tight !text-ink sm:text-5xl">
@@ -181,7 +181,7 @@ export default function Home() {
             title="From the first bag of cement to the keys in your hand"
             text="A build is months of payments, deliveries, photos and paperwork, with people coming and going. Najenga keeps each step on record, so nobody has to remember it."
           />
-          <ol className="mt-14 grid gap-4 md:grid-cols-5">
+          <ol className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-5">
             {JOURNEY.map((step, i) => (
               <motion.li
                 key={step.title}
@@ -215,7 +215,7 @@ export default function Home() {
       <section id="who" className={`${SECTION_OFFSET} py-24`}>
         <Container>
           <SectionHeading eyebrow="Who it’s for" title="For the people paying — and the people building" />
-          <div className="mt-14 grid gap-5 lg:grid-cols-2">
+          <div className="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-2">
             <ImageCard
               to="/for-homeowners"
               image={`${BG}/pexels-artbovich-7031607.webp`}
@@ -248,7 +248,7 @@ export default function Home() {
       </section>
 
       <section id="together" className={`${SECTION_OFFSET} py-24`}>
-        <Container className="grid items-center gap-12 lg:grid-cols-12">
+        <Container className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <SectionHeading
               eyebrow="Build together"
@@ -279,11 +279,11 @@ export default function Home() {
       <section id="safe" className={`${SECTION_OFFSET} py-24`}>
         <Container>
           <div className="overflow-hidden rounded-[2rem] bg-ink-deep p-6 text-white sm:p-10 lg:p-14">
-            <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-end">
               <h2 className="!font-display text-5xl !font-light leading-[1.02] tracking-tight !text-white sm:text-6xl">Your project, kept safe</h2>
               <p className="max-w-md text-white/70">Money and contracts deserve more than a password. Najenga gives every account modern ways to sign in, and keeps every record’s history.</p>
             </div>
-            <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {SAFETY.map(({ icon: Icon, title, text }) => (
                 <div key={title} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6">
                   <Icon aria-hidden="true" className="h-5 w-5 text-accent-soft" />

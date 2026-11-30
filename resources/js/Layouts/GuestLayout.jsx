@@ -38,7 +38,7 @@ export default function GuestLayout({ children, stepKey = 'register', title, sub
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45 }}
-                className="grid w-full max-w-6xl gap-3 rounded-[2rem] border border-white bg-[#FBF9F7] p-3 shadow-[0_30px_80px_-30px_rgba(26,21,20,0.35)] lg:grid-cols-2"
+                className="grid grid-cols-1 w-full max-w-6xl gap-3 rounded-[2rem] border border-white bg-[#FBF9F7] p-3 shadow-[0_30px_80px_-30px_rgba(26,21,20,0.35)] lg:grid-cols-2"
             >
                 <section className="flex flex-col px-5 py-8 sm:px-10 lg:px-14 lg:py-12">
                     <div className="flex items-center justify-between gap-4">

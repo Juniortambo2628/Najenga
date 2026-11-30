@@ -71,7 +71,7 @@ export default function Settings({ config = {}, diagnostics = [] }) {
                     </div>
                 )}
 
-                <div className="grid md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="bg-surface-panel/90 border border-white/[0.08] rounded-2xl p-6">
                         <h2 className="text-lg font-semibold text-white mb-4 flex items-center">
                             <i aria-hidden="true" className="fab fa-whatsapp text-green-400 text-xl mr-2"></i>

@@ -40,7 +40,7 @@ function TimelineItem({ item, onEdit, onDelete, isSelected, onToggle }) {
     const config = TYPE_CONFIG[item.type] || TYPE_CONFIG.milestone;
 
     return (
-        <div className={`relative flex gap-6 ${isSelected ? 'opacity-75' : ''}`}>
+        <div className={`relative flex gap-3 sm:gap-6 ${isSelected ? 'opacity-75' : ''}`}>
             <div className="flex flex-col items-center">
                 <input
                     type="checkbox"
@@ -54,15 +54,15 @@ function TimelineItem({ item, onEdit, onDelete, isSelected, onToggle }) {
                 </div>
             </div>
 
-            <div className="flex-1 bg-surface-panel/90 border border-white/[0.08] rounded-2xl p-6 hover:border-white/20 transition">
-                <div className="flex justify-between items-start mb-2">
-                    <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1 bg-surface-panel/90 border border-white/[0.08] rounded-2xl p-4 sm:p-6 hover:border-white/20 transition">
+                <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                         {item.type === 'milestone' ? (
-                            <Link href={`/timeline/${item.id}`} className="text-xl font-semibold text-white hover:text-red-400 transition">
+                            <Link href={`/timeline/${item.id}`} className="break-words text-xl font-semibold text-white hover:text-red-400 transition">
                                 {item.title}
                             </Link>
                         ) : (
-                            <h3 className="text-xl font-semibold text-white">{titleCase(item.title)}</h3>
+                            <h3 className="break-words text-xl font-semibold text-white">{titleCase(item.title)}</h3>
                         )}
                         <span className={`text-[11px] capitalize font-bold px-2 py-0.5 rounded-full bg-white/5 ${config.textColor}`}>
                             {item.type}
@@ -83,7 +83,7 @@ function TimelineItem({ item, onEdit, onDelete, isSelected, onToggle }) {
                     </div>
                 </div>
 
-                {item.description && <p className="text-gray-400 mb-3">{item.description}</p>}
+                {item.description && <p className="break-words text-gray-400 mb-3">{item.description}</p>}
 
                 <div className="flex flex-wrap gap-4 text-sm text-gray-400">
                     {item.date && (
