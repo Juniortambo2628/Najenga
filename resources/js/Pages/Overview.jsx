@@ -64,7 +64,7 @@ function AllProjects({ projects, onPick }) {
         );
     }
     return (
-        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {projects.map((project) => (
                 <button
                     key={project.id}
@@ -105,7 +105,7 @@ function ProjectOverview({ project, onShare }) {
     const { recent } = project;
     const zones = project.zones ?? [];
     return (
-        <div className="grid gap-6 2xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 2xl:grid-cols-3">
             <div className="space-y-6 2xl:col-span-2">
                 <Section icon="fa-wallet" title="Budget" href={route('expenses')} linkLabel="All expenses">
                     <BudgetBar project={project} />
@@ -157,7 +157,7 @@ function ProjectOverview({ project, onShare }) {
                 </Section>
             </div>
 
-            <div className="grid content-start gap-6 md:grid-cols-2 2xl:grid-cols-1">
+            <div className="grid grid-cols-1 content-start gap-6 md:grid-cols-2 2xl:grid-cols-1">
                 <Section icon="fa-receipt" title="Latest expenses">
                     {recent.expenses.length === 0 ? (
                         <p className="text-sm text-white/50">No expenses yet.</p>

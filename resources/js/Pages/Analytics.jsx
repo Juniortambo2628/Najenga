@@ -54,7 +54,7 @@ function DonutChart({ data, labelKey, valueKey }) {
     let cumulative = 0;
 
     return (
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-6">
             <div className="relative w-32 h-32 flex-shrink-0">
                 <svg aria-hidden="true" viewBox="0 0 36 36" className="w-full h-full -rotate-90">
                     {data.map((item, i) => {
@@ -82,12 +82,12 @@ function DonutChart({ data, labelKey, valueKey }) {
                     </div>
                 </div>
             </div>
-            <div className="flex-1 space-y-2">
+            <div className="min-w-[9rem] flex-1 space-y-2">
                 {data.map((item, i) => (
                     <div key={i} className="flex items-center gap-2 text-sm">
                         <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
-                        <span className="text-gray-400 truncate">{item[labelKey]}</span>
-                        <span className="text-white font-mono text-xs ml-auto">{item[valueKey]}</span>
+                        <span className="min-w-0 text-gray-400 truncate">{item[labelKey]}</span>
+                        <span className="shrink-0 text-white font-mono text-xs ml-auto">{item[valueKey]}</span>
                     </div>
                 ))}
             </div>
@@ -105,7 +105,7 @@ function TrendChart({ data }) {
             {data.map((month, i) => {
                 const h = Math.max((month.total / maxVal) * maxH, 4);
                 return (
-                    <div key={i} className="flex-1 flex flex-col items-center justify-end group relative" style={{ height: maxH }}>
+                    <div key={i} className="min-w-0 flex-1 flex flex-col items-center justify-end group relative" style={{ height: maxH }}>
                         <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-surface-overlay text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition whitespace-nowrap z-10 pointer-events-none">
                             {formatCurrency(month.total)}
                         </div>

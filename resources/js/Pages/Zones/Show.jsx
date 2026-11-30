@@ -158,7 +158,7 @@ export default function ZoneShow({ zone, plan = null, planZones = [], pins = [],
                         )}
                     </Section>
 
-                    <div className="grid gap-8 lg:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
                         <Section title="Latest expenses" icon="fa-receipt" href={route('expenses')} linkLabel="All expenses">
                             {expenses.length === 0 ? (
                                 <p className="text-sm text-white/50">No expenses in this zone yet.</p>

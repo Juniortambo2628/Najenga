@@ -30,7 +30,7 @@ export function zoneTotals(zones) {
 
 function ZoneGrid({ zones, currency }) {
     return (
-        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {zones.map((zone) => (
                 <ZoneCard key={zone.id} zone={zone} currency={currency} />
             ))}

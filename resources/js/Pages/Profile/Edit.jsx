@@ -340,7 +340,7 @@ const WORKSPACE_LINKS = [
 function WorkspaceSection() {
     return (
         <SettingsCard icon="fa-building" title="Workspace" description="Settings that apply to everyone, for admins.">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {WORKSPACE_LINKS.map((link) => (
                     <Link
                         key={link.route}

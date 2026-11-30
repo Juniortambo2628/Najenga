@@ -142,7 +142,7 @@ export default function TwoFactor({ enabled, pending: initialPending, setup = nu
 
                         {pending && !isEnabled && (
                             <div className="space-y-6">
-                                <div className="grid md:grid-cols-2 gap-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div className="p-4 bg-white/5 border border-white/10 rounded-xl">
                                         {qr ? (
                                             <div

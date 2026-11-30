@@ -59,7 +59,7 @@ export default function Journey({ id }) {
       <section id="toolkit" className={`${SECTION_OFFSET} py-24`}>
         <Container>
           <SectionHeading eyebrow="Your toolkit" title="Everything in this journey, in depth" text="Each of these is a whole part of Najenga. Open one to see what it does." />
-          <div className="mt-14 grid gap-5 md:grid-cols-2">
+          <div className="mt-14 grid grid-cols-1 gap-5 md:grid-cols-2">
             {TOOLKIT[journey.id].map((groupId, i) => {
               const group = featureGroup(groupId);
               return (
