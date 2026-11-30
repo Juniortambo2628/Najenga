@@ -132,7 +132,7 @@ class SearchController extends Controller
                         'subtitle'         => $e->recipient ?? $e->reference_number,
                         'category'         => $e->category,
                         'thumb_url'        => $e->receipt_thumb_url,
-                        'preview_url'      => $e->getFirstMediaUrl('receipt'),
+                        'preview_url'      => $e->receipt_url,
                         'mime_type'        => null,
                         'date'             => optional($e->expense_date)->toDateString() ?? $e->created_at->toDateString(),
                         'amount'           => $e->amount,

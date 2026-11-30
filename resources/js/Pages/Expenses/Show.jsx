@@ -4,6 +4,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import { useDropzone } from 'react-dropzone';
 import DetailPage, { DetailText } from '@/Components/DetailPage';
+import UploadedFilePicker from '@/Components/UploadedFilePicker';
 import FilePreview from '@/Components/FilePreview';
 import StatusBadge from '@/Components/StatusBadge';
 import { formatCurrency, formatCurrencyCompact } from '@/Config/currencies';
@@ -64,6 +65,17 @@ export default function Show({ expense, can = {} }) {
             },
         },
     );
+    const [choosing, setChoosing] = useState(false);
+    const fromUploaded = useAction((file) => axios.post(route('expenses.receipt.uploaded', expense.id), { kind: file.kind, id: file.id }), {
+        success: 'Receipt set',
+        error: 'Couldn\'t use that file',
+        key: () => 'uploaded',
+        onSuccess: (res) => {
+            setChoosing(false);
+            setReceiptUrl(res.data.receipt_url);
+            reload();
+        },
+    });
     const remove = useAction(() => axios.delete(`/expenses/${expense.id}/receipt`), {
         confirm: 'Remove this receipt?',
         success: 'Receipt removed',
@@ -132,15 +144,34 @@ export default function Show({ expense, can = {} }) {
                     can.update && { id: 'edit', label: 'Edit Expense', icon: 'fa-pen', href: route('expenses.edit', expense.id), variant: 'primary' },
                     receipt && { id: 'receipt', label: 'Check Receipt', icon: 'fa-file-invoice', href: route('receipts.show', receipt.id) },
                     receiptUrl && { id: 'download', label: 'Download Receipt', icon: 'fa-download', href: receiptUrl, download: true },
+                    can.update && expense.project_id && receiptUrl && { id: 'uploaded', label: 'Use Another File Already Uploaded', icon: 'fa-folder-open', onClick: () => setChoosing(true) },
                     expense.project_id && { id: 'project', label: 'Open Project', icon: 'fa-folder', href: route('projects.show', expense.project_id) },
                 ].filter(Boolean)}
             >
                 {receiptUrl || !can.update ? (
                     <FilePreview url={receiptUrl} name={`Receipt for ${title}`} empty={{ icon: 'fa-file-invoice', title: 'No receipt', message: 'No receipt is attached to this expense.' }} />
                 ) : (
-                    <ReceiptDrop onFile={(file) => upload.run(file)} uploading={upload.pending} />
+                    <div className="space-y-3 fit:h-full">
+                        <ReceiptDrop onFile={(file) => upload.run(file)} uploading={upload.pending} />
+                        {expense.project_id && (
+                            <button type="button" onClick={() => setChoosing(true)} className="text-sm text-[#DC143C] hover:text-white">
+                                <i aria-hidden="true" className="fas fa-folder-open mr-1.5" />Or use a file already uploaded
+                            </button>
+                        )}
+                    </div>
                 )}
             </DetailPage>
+
+            {expense.project_id && (
+                <UploadedFilePicker
+                    show={choosing}
+                    projectId={expense.project_id}
+                    title="Use a file already uploaded as the receipt"
+                    pending={fromUploaded.pending}
+                    onPick={(file) => fromUploaded.run(file)}
+                    onClose={() => setChoosing(false)}
+                />
+            )}
         </AuthenticatedLayout>
     );
 }

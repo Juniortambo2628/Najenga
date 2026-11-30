@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Page;
 use App\Jobs\ReadFloorPlan;
-use App\Models\Document;
 use App\Models\FloorPlan;
 use App\Models\Project;
 use App\Models\ProjectZone;
@@ -33,18 +32,6 @@ class FloorPlanController extends Controller
                 ->orderBy('position')->orderBy('id')->get()
                 ->map(fn (FloorPlan $plan) => self::present($plan)),
             'projects' => $projects,
-            // Drawings already uploaded, to make a plan from.
-            'drawings' => Document::whereIn('project_id', $this->getEditableProjects()->pluck('id'))
-                ->where('category', 'drawing')
-                ->latest()->take(50)->get()
-                ->filter(fn (Document $doc) => self::readableMime($doc->mime_type))
-                ->map(fn (Document $doc) => [
-                    'id' => $doc->id,
-                    'project_id' => $doc->project_id,
-                    'title' => $doc->title,
-                    'mime_type' => $doc->mime_type,
-                    'url' => $doc->getFirstMediaUrl('files') ?: null,
-                ])->values(),
         ]);
     }
 
@@ -53,13 +40,25 @@ class FloorPlanController extends Controller
         $data = $request->validate([
             'project_id' => 'required|exists:projects,id,deleted_at,NULL',
             'title' => 'required|string|max:191',
-            // The browser sends the plan as an image: a PDF's first page drawn, or the photo itself.
-            'image' => 'required|file|mimes:jpg,jpeg,png,webp|max:15360',
+            // An image the browser sends: a PDF's first page drawn, or a new photo of the plan.
+            // None when the plan is an image already uploaded (a document or a photo): it is used in place.
+            'image' => 'required_without_all:document_id,photo_id|nullable|file|mimes:jpg,jpeg,png,webp|max:15360',
             'width' => 'nullable|integer|min:1|max:20000',
             'height' => 'nullable|integer|min:1|max:20000',
-            'document_id' => ['nullable', 'integer', Rule::exists('documents', 'id')->where('project_id', $request->input('project_id'))],
+            'document_id' => ['nullable', 'integer', Rule::exists('documents', 'id')->where('project_id', $request->input('project_id'))->whereNull('deleted_at')],
+            'photo_id' => ['nullable', 'integer', Rule::exists('photos', 'id')->where('project_id', $request->input('project_id'))->whereNull('deleted_at')],
+        ], [
+            'image.required_without_all' => 'Choose a PDF or a photo of the plan.',
         ]);
         $this->authorize('update', Project::findOrFail($data['project_id']));
+
+        // An uploaded document used in place must be an image (a PDF comes as its page drawn).
+        if (! $request->hasFile('image') && ! empty($data['document_id'])) {
+            $mime = \App\Models\Document::find($data['document_id'])?->mime_type;
+            if (! str_starts_with((string) $mime, 'image/')) {
+                return back()->withErrors(['document_id' => 'A PDF needs its first page drawn: choose it again.']);
+            }
+        }
 
         $plan = FloorPlan::create([
             ...collect($data)->except('image')->all(),
@@ -67,7 +66,9 @@ class FloorPlanController extends Controller
             'rooms' => [],
             'position' => (int) FloorPlan::where('project_id', $data['project_id'])->max('position') + 1,
         ]);
-        $this->attachUploadedFile($plan, $request->file('image'), 'plan');
+        if ($request->hasFile('image')) {
+            $this->attachUploadedFile($plan, $request->file('image'), 'plan');
+        }
 
         return redirect()->route('floor-plans.show', $plan)->with('success', 'Floor plan added. Now mark its rooms.');
     }
@@ -222,10 +223,5 @@ class FloorPlanController extends Controller
             'read_at' => $plan->read_at?->toIso8601String(),
             'pins' => $plan->pins()->with(['photo', 'task', 'user'])->get()->map->present()->values(),
         ];
-    }
-
-    private static function readableMime(?string $mime): bool
-    {
-        return $mime === 'application/pdf' || str_starts_with((string) $mime, 'image/');
     }
 }

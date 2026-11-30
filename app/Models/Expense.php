@@ -23,6 +23,7 @@ class Expense extends Model implements HasMedia
     protected $fillable = [
         'project_id',
         'zone_id',
+        'receipt_media_id',
         'user_id',
         'title',
         'description',
@@ -85,18 +86,28 @@ class Expense extends Model implements HasMedia
             ->nonQueued();
     }
 
+    /**
+     * The receipt's file: its own upload, or else a photo or document already
+     * on the server that was picked as the receipt (receipt_media_id).
+     */
+    public function receiptMedia(): ?Media
+    {
+        return $this->getFirstMedia('receipt')
+            ?? ($this->receipt_media_id ? Media::find($this->receipt_media_id) : null);
+    }
+
     public function getReceiptUrlAttribute(): ?string
     {
-        return $this->getFirstMediaUrl('receipt');
+        return $this->receiptMedia()?->getUrl() ?: '';
     }
 
     public function getReceiptThumbUrlAttribute(): ?string
     {
-        $media = $this->getFirstMedia('receipt');
+        $media = $this->receiptMedia();
         if (!$media) return null;
-        return $media->mime_type === 'application/pdf'
-            ? ($media->getUrl('pdf-thumb') ?: $media->getUrl())
-            : ($media->getUrl('thumb') ?: $media->getUrl());
+        $conversion = $media->mime_type === 'application/pdf' ? 'pdf-thumb' : 'thumb';
+
+        return $media->hasGeneratedConversion($conversion) ? $media->getUrl($conversion) : $media->getUrl();
     }
 
     public function project(): BelongsTo

@@ -177,7 +177,7 @@ class ReceiptProcessingService
         $ocr = null;
 
         if (trim($text) === '') {
-            $media = $receipt->expense?->getFirstMedia('receipt');
+            $media = $receipt->expense?->receiptMedia();
             if (!$media || !is_file($media->getPath())) {
                 return false;
             }
@@ -215,7 +215,7 @@ class ReceiptProcessingService
      */
     public function recordReceipt(Expense $expense, ?array $ocr = null, string $originalName = ''): ?Receipt
     {
-        $media = $expense->getFirstMedia('receipt');
+        $media = $expense->receiptMedia();
 
         if (!$media) {
             return null;

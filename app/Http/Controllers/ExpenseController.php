@@ -40,7 +40,7 @@ class ExpenseController extends Controller
                     'reference_number' => $e->reference_number,
                     'purpose' => $e->purpose,
                     'time' => $e->time,
-                    'receipt_url' => $e->getFirstMediaUrl('receipt') ?: null,
+                    'receipt_url' => $e->receipt_url ?: null,
                     'expense_date' => $e->expense_date->format('Y-m-d'),
                     'status' => $e->status,
                     'project_id' => $e->project_id,
@@ -184,6 +184,7 @@ class ExpenseController extends Controller
     public function uploadReceipt(UploadExpenseReceiptRequest $request, Expense $expense, ReceiptProcessingService $receipts)
     {
         $expense->clearMediaCollection('receipt');
+        $expense->update(['receipt_media_id' => null]);
 
         $expense
             ->addMediaFromRequest('receipt')
@@ -207,11 +208,43 @@ class ExpenseController extends Controller
         ]);
     }
 
+    /**
+     * A photo or document already on the server becomes the receipt, without
+     * a second copy: the expense points at its file. It is read like an
+     * uploaded receipt.
+     */
+    public function useUploadedReceipt(Request $request, Expense $expense, ReceiptProcessingService $receipts, \App\Services\UploadedFiles $files)
+    {
+        $this->authorize('update', $expense);
+        $data = $request->validate([
+            'kind' => 'required|in:photo,document',
+            'id' => 'required|integer',
+        ]);
+
+        $media = $files->media($request->user(), $data['kind'], (int) $data['id'], $expense->project_id);
+        if (! $media || ! \App\Services\UploadedFiles::isImageOrPdf($media->mime_type)) {
+            return response()->json(['message' => 'Choose a photo or a PDF or image document of this project.'], 422);
+        }
+
+        $expense->clearMediaCollection('receipt');
+        $expense->update(['receipt_media_id' => $media->id]);
+
+        $ocr = $receipts->readReceipt($media->getPathRelativeToRoot(), $media->disk);
+        $receipts->recordReceipt($expense->fresh(), $ocr, $media->file_name);
+
+        return response()->json([
+            'success' => true,
+            'receipt_url' => $expense->fresh()->receipt_url,
+            'receipt_thumb_url' => $expense->fresh()->receipt_thumb_url,
+        ]);
+    }
+
     public function removeReceipt(Expense $expense)
     {
         $this->authorize('update', $expense);
 
         $expense->clearMediaCollection('receipt');
+        $expense->update(['receipt_media_id' => null]);
         $expense->receipt()->first()?->delete();
 
         return response()->json(['success' => true]);

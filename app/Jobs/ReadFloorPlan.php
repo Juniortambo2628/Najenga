@@ -31,13 +31,13 @@ class ReadFloorPlan implements ShouldQueue
     public function handle(FloorPlanReader $reader): void
     {
         $plan = $this->plan;
-        $media = $plan->getFirstMedia('plan');
+        $file = $plan->imageFile();
 
         try {
-            if (! $media) {
+            if (! $file) {
                 throw new \RuntimeException('The plan has no image to read.');
             }
-            $rooms = $reader->read(file_get_contents($media->getPath()), $media->mime_type);
+            $rooms = $reader->read(file_get_contents($file[0]), $file[1]);
         } catch (Throwable $e) {
             $plan->update(['read_status' => 'failed', 'read_error' => $e->getMessage()]);
 
