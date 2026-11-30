@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Button from '@/Components/Button';
 import Modal from '@/Components/Modal';
 import InputError from '@/Components/InputError';
@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import DetailRow from '@/Components/DetailRow';
 import useAction from '@/Hooks/useAction';
 import titleCase from '@/Utils/titleCase';
+import { UploadedFileList } from '@/Components/UploadedFilePicker';
 
 function DetailsTab({ expense, editing, formData, setFormData, errors, setErrors, projects, onSave, onCancel, saving, onStartEdit }) {
     const handleChange = (field) => (e) => {
@@ -184,6 +185,19 @@ function ReceiptTab({ expense, onReceiptUpdate }) {
         },
     });
     const handleRemove = () => remove.run();
+    const [choosing, setChoosing] = useState(false);
+    const chooseLink = useRef(null);
+    const fromUploaded = useAction((file) => axios.post(route('expenses.receipt.uploaded', expense.id), { kind: file.kind, id: file.id }), {
+        success: 'Receipt set',
+        error: 'Couldn\'t use that file',
+        key: () => 'uploaded',
+        onSuccess: (res) => {
+            setChoosing(false);
+            requestAnimationFrame(() => chooseLink.current?.focus());
+            setPreviewUrl(res.data.receipt_url);
+            if (onReceiptUpdate) onReceiptUpdate(res.data);
+        },
+    });
 
     const { getRootProps, getInputProps, isDragActive } = useDropzone({
         onDrop,
@@ -191,8 +205,27 @@ function ReceiptTab({ expense, onReceiptUpdate }) {
         maxFiles: 1,
     });
 
+    if (choosing && expense.project_id) {
+        return (
+            <UploadedFileList
+                projectId={expense.project_id}
+                pending={fromUploaded.pending}
+                onPick={(file) => fromUploaded.run(file)}
+                onCancel={() => {
+                    setChoosing(false);
+                    requestAnimationFrame(() => chooseLink.current?.focus());
+                }}
+            />
+        );
+    }
+
     return (
         <div className="space-y-5">
+            {expense.project_id && (
+                <button ref={chooseLink} type="button" onClick={() => setChoosing(true)} className="text-sm text-[#DC143C] hover:text-white">
+                    <i aria-hidden="true" className="fas fa-folder-open mr-1.5" />{previewUrl ? 'Use another file already uploaded' : 'Use a file already uploaded'}
+                </button>
+            )}
             {previewUrl ? (
                 <div className="space-y-4">
                     <div className="rounded-xl overflow-hidden border border-white/10 bg-black/50 flex items-center justify-center min-h-[200px] sm:min-h-[300px]">

@@ -11,9 +11,9 @@ use Illuminate\Notifications\Notification;
 
 /**
  * A project's weekly report, to the people on it: in the app, by email, and
- * on WhatsApp to those who wrote to the business in the last 24 hours (Meta
- * delivers a business's own message outside that window only as an approved
- * template, and Najenga has none for reports yet).
+ * on WhatsApp: as plain text to those who wrote to the business in the last
+ * 24 hours, and to the others through the report template
+ * (META_WHATSAPP_REPORT_TEMPLATE) once Meta has approved one.
  */
 class WeeklyReportNotification extends Notification
 {
@@ -32,7 +32,7 @@ class WeeklyReportNotification extends Notification
         return array_values(array_filter([
             'database',
             $notifiable->email && $notifiable->preference('email_updates') ? 'mail' : null,
-            WhatsAppChannel::reachable($notifiable) && WhatsAppChannel::inWindow($notifiable) ? WhatsAppChannel::class : null,
+            WhatsAppChannel::reachable($notifiable) && (self::template() || WhatsAppChannel::inWindow($notifiable)) ? WhatsAppChannel::class : null,
         ]));
     }
 
@@ -69,9 +69,27 @@ class WeeklyReportNotification extends Notification
             ->action('Read the report', $this->url(absolute: true));
     }
 
-    /** No template fields: this goes only inside the 24-hour window, as plain text. */
+    /** The approved report template (META_WHATSAPP_REPORT_TEMPLATE), if there is one. */
+    public static function template(): ?string
+    {
+        return config('services.meta.whatsapp_report_template') ?: null;
+    }
+
+    /**
+     * Plain text inside the 24-hour window; outside it the report template's
+     * fields ({{1}} project and week, {{2}} summary, {{3}} link), or nothing
+     * when there is no template.
+     */
     public function toWhatsApp(object $notifiable): array
     {
-        return ['text' => "📋 {$this->headline()}\n\n{$this->overall()}\n\n".$this->url(absolute: true), 'params' => null];
+        $text = "📋 {$this->headline()}\n\n{$this->overall()}\n\n".$this->url(absolute: true);
+        if (! self::template()) {
+            return ['text' => $text, 'params' => null];
+        }
+
+        // Template fields can't hold new lines or long runs of spaces.
+        $summary = mb_substr(preg_replace('/\s+/', ' ', $this->overall()), 0, 900);
+
+        return ['text' => $text, 'template' => self::template(), 'params' => [$this->headline(), $summary, $this->url(absolute: true)]];
     }
 }

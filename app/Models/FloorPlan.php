@@ -18,12 +18,14 @@ class FloorPlan extends Model implements HasMedia
 {
     use HasFactory, InteractsWithMedia;
 
-    protected $fillable = ['project_id', 'document_id', 'user_id', 'title', 'width', 'height', 'rooms', 'read_status', 'read_error', 'read_at', 'position'];
+    protected $fillable = ['project_id', 'document_id', 'photo_id', 'user_id', 'title', 'level', 'width', 'height', 'rooms', 'openings', 'read_status', 'read_error', 'read_at', 'position'];
 
     protected function casts(): array
     {
         return [
             'rooms' => 'array',
+            'openings' => 'array',
+            'level' => 'integer',
             'read_at' => 'datetime',
             'width' => 'integer',
             'height' => 'integer',
@@ -81,14 +83,60 @@ class FloorPlan extends Model implements HasMedia
         return $in;
     }
 
+    public function photo(): BelongsTo
+    {
+        return $this->belongsTo(Photo::class);
+    }
+
+    /**
+     * The plan's image: its own (a PDF's page drawn, or an upload), or else
+     * the uploaded image it was made from, used in place: a document that is
+     * an image, or a photo of the paper plan (its 1200 px preview when made).
+     */
+    public function imageMedia(): ?\Spatie\MediaLibrary\MediaCollections\Models\Media
+    {
+        if ($own = $this->getFirstMedia('plan')) {
+            return $own;
+        }
+        $doc = $this->document?->getFirstMedia('files');
+        if ($doc && str_starts_with((string) $doc->mime_type, 'image/')) {
+            return $doc;
+        }
+
+        return $this->photo?->getFirstMedia('photos');
+    }
+
     public function getImageUrlAttribute(): ?string
     {
-        return $this->getFirstMediaUrl('plan') ?: null;
+        $media = $this->imageMedia();
+        if (! $media) {
+            return null;
+        }
+
+        return $media->collection_name === 'photos' && $media->hasGeneratedConversion('preview') ? $media->getUrl('preview') : ($media->getUrl() ?: null);
+    }
+
+    /** The image file to read rooms from, and its type. */
+    public function imageFile(): ?array
+    {
+        $media = $this->imageMedia();
+        if (! $media) {
+            return null;
+        }
+        $path = $media->collection_name === 'photos' && $media->hasGeneratedConversion('preview') ? $media->getPath('preview') : $media->getPath();
+
+        return [$path, mime_content_type($path) ?: $media->mime_type];
     }
 
     /** The rooms, each with a key, a name, a zone (or none), an area and an outline. */
     public function roomList(): array
     {
         return array_values($this->rooms ?? []);
+    }
+
+    /** Its doors and windows: each {key, kind: door|window, at: [x, y], width_m}. */
+    public function openingList(): array
+    {
+        return array_values($this->openings ?? []);
     }
 }

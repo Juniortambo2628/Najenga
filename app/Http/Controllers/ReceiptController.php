@@ -489,7 +489,7 @@ class ReceiptController extends Controller
 
         return \App\Http\Page::render('Receipts/Show', [
             'receipt' => $receipt,
-            'fileUrl' => $receipt->expense?->getFirstMediaUrl('receipt') ?: null,
+            'fileUrl' => $receipt->expense?->receipt_url ?: null,
             'checks' => $this->checks->check($receipt),
             'review' => $review,
         ]);

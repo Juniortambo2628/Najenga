@@ -133,11 +133,14 @@ class FloorPlansTest extends TestCase
         $plan = $this->plan(['read_status' => 'reading']);
         $kitchen = ProjectZone::factory()->create(['project_id' => $this->project->id, 'name' => 'Kitchen']);
         $reader = new class extends FloorPlanReader {
-            public function read(string $image, string $mediaType): array
+            public function readPlan(string $image, string $mediaType): array
             {
                 return [
-                    ['name' => 'kitchen', 'area_m2' => 12.5, 'outline' => [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4]]],
-                    ['name' => 'Bed 2', 'area_m2' => null, 'outline' => [[0.5, 0.1], [0.8, 0.1], [0.8, 0.4]]],
+                    'rooms' => [
+                        ['name' => 'kitchen', 'area_m2' => 12.5, 'outline' => [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4]]],
+                        ['name' => 'Bed 2', 'area_m2' => null, 'outline' => [[0.5, 0.1], [0.8, 0.1], [0.8, 0.4]]],
+                    ],
+                    'openings' => [['kind' => 'door', 'at' => [0.25, 0.1], 'width_m' => 0.9]],
                 ];
             }
         };
@@ -148,13 +151,15 @@ class FloorPlansTest extends TestCase
         $this->assertSame('read', $plan->read_status);
         $this->assertSame($kitchen->id, $plan->roomList()[0]['zone_id']);
         $this->assertNull($plan->roomList()[1]['zone_id']);
+        $this->assertSame('door', $plan->openingList()[0]['kind']);
+        $this->assertNotEmpty($plan->openingList()[0]['key']);
     }
 
     public function test_a_failed_read_is_kept_for_the_page(): void
     {
         $plan = $this->plan(['read_status' => 'reading']);
         $reader = new class extends FloorPlanReader {
-            public function read(string $image, string $mediaType): array
+            public function readPlan(string $image, string $mediaType): array
             {
                 throw new \RuntimeException('Claude is busy right now. Try again in a minute.');
             }
@@ -178,6 +183,72 @@ class FloorPlansTest extends TestCase
         $this->assertSame('Kitchen', $rooms[0]['name']);
         $this->assertSame(12.5, $rooms[0]['area_m2']);
         $this->assertSame([[0.0, 0.1], [0.4, 1.0], [0.4, 0.4]], $rooms[0]['outline']);
+    }
+
+    public function test_doors_windows_and_the_floor_are_saved(): void
+    {
+        $plan = $this->plan();
+
+        $this->actingAs($this->owner)->patch(route('floor-plans.update', $plan), [
+            'openings' => [['kind' => 'gate', 'at' => [0.2, 0.2]]],
+        ])->assertSessionHasErrors('openings.0.kind');
+
+        $this->actingAs($this->owner)->patch(route('floor-plans.update', $plan), [
+            'level' => 1,
+            'openings' => [
+                ['kind' => 'door', 'at' => [0.2, 0.123456], 'width_m' => 0.9],
+                ['key' => 'w1', 'kind' => 'window', 'at' => [0.5, 0.1]],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $plan->refresh();
+        $this->assertSame(1, $plan->level);
+        $this->assertSame([0.2, 0.1235], $plan->openingList()[0]['at']);
+        $this->assertNotEmpty($plan->openingList()[0]['key']);
+        $this->assertSame('w1', $plan->openingList()[1]['key']);
+        $this->assertNull($plan->openingList()[1]['width_m']);
+    }
+
+    public function test_rooms_keep_the_order_they_were_sent_in(): void
+    {
+        $plan = $this->plan();
+
+        $this->actingAs($this->owner)->patch(route('floor-plans.update', $plan), [
+            'rooms' => [
+                ['name' => 'New room', 'outline' => $this->square(0.1, 0.1)],
+                ['key' => 'old', 'name' => 'Old room', 'outline' => $this->square(0.5, 0.5)],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(['New room', 'Old room'], array_column($plan->fresh()->roomList(), 'name'));
+    }
+
+    public function test_what_claude_says_of_doors_and_windows_is_cleaned(): void
+    {
+        $openings = FloorPlanReader::cleanOpenings([
+            ['kind' => 'door', 'x' => 1.4, 'y' => 0.5, 'width_m' => 0.9],
+            ['kind' => 'window', 'x' => 0.3, 'y' => 0.2, 'width_m' => 40],
+            ['kind' => 'stairs', 'x' => 0.3, 'y' => 0.2, 'width_m' => null],
+        ]);
+
+        $this->assertSame([
+            ['kind' => 'door', 'at' => [1.0, 0.5], 'width_m' => 0.9],
+            ['kind' => 'window', 'at' => [0.3, 0.2], 'width_m' => null],
+        ], $openings);
+    }
+
+    public function test_the_3d_view_carries_the_projects_other_floors(): void
+    {
+        $ground = $this->plan(['title' => 'Ground floor']);
+        $this->plan(['title' => 'First floor', 'level' => 1]);
+        FloorPlan::create(['project_id' => Project::factory()->create()->id, 'title' => 'Elsewhere', 'rooms' => []]);
+
+        $this->actingAs($this->owner)->getJson("/floor-plans/{$ground->id}/3d", ['X-Kit-Page' => 'true'])
+            ->assertOk()
+            ->assertJsonCount(1, 'props.floors')
+            ->assertJsonPath('props.floors.0.title', 'First floor')
+            ->assertJsonPath('props.floors.0.level', 1)
+            ->assertJsonPath('props.plan.level', 0);
     }
 
     public function test_zones_page_carries_the_plans(): void

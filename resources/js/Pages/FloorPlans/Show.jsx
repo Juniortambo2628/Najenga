@@ -13,6 +13,7 @@ import TextInput from '@/Components/TextInput';
 import SelectInput from '@/Components/SelectInput';
 import useAction, { visit } from '@/Hooks/useAction';
 import useUnsavedChangesGuard from '@/Hooks/useUnsavedChangesGuard';
+import { LEVELS, levelName, OPENING_WIDTH_M, planRatio } from '@/Utils/plan3d';
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const round = (v) => Math.round(v * 10000) / 10000;
@@ -35,11 +36,62 @@ export function moveOutline(outline, dx, dy) {
     return outline.map(([x, y]) => [round(x + mx), round(y + my)]);
 }
 
+/** Whether a point (0 to 1 across the plan) is inside an outline. */
+export function insideOutline([x, y], outline = []) {
+    let inside = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i, i += 1) {
+        const [xi, yi] = outline[i];
+        const [xj, yj] = outline[j];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+}
+
+/**
+ * The nearest wall of any room to a point, if one is within `near` (in
+ * plan-width units, with y scaled by the plan's ratio so a step is the same
+ * length both ways): { room, at } with `at` the point on that wall.
+ */
+export function nearestWall([x, y], rooms = [], ratio = 1, near = 0.03) {
+    let best = null;
+    rooms.forEach((room) => room.outline.forEach(([x1, y1], i) => {
+        const [x2, y2] = room.outline[(i + 1) % room.outline.length];
+        const dx = x2 - x1;
+        const dy = (y2 - y1) * ratio;
+        const len2 = dx * dx + dy * dy;
+        if (!len2) return;
+        const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * ratio * dy) / len2));
+        const px = x1 + t * dx;
+        const py = y1 + (t * dy) / ratio;
+        const dist = Math.hypot(x - px, (y - py) * ratio);
+        if (dist <= near && (!best || dist < best.dist)) best = { dist, room, at: [round(px), round(py)] };
+    }));
+    return best;
+}
+
+/** A door or window put where it was clicked: onto the nearest wall when one is that close. */
+export const snapToWall = (point, rooms, ratio, near) => nearestWall(point, rooms, ratio, near)?.at ?? [round(point[0]), round(point[1])];
+
+/** "Door 2", "Window 1": numbered among the openings of its kind. */
+export function openingName(opening, openings = []) {
+    const kind = OPENING_KINDS.find((k) => k.value === opening.kind) ?? OPENING_KINDS[0];
+    return `${kind.label} ${openings.filter((o) => o.kind === opening.kind).indexOf(opening) + 1}`;
+}
+
+const OPENING_KINDS = [
+    { value: 'door', label: 'Door', icon: 'fa-door-open' },
+    { value: 'window', label: 'Window', icon: 'fa-window-maximize' },
+];
+
 /** The plan with its rooms: click a room to pick it, drag its corners or the room itself. */
-function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable, mode = 'rooms', pins = [], selectedPin = null, onSelectPin, onPlace }) {
-    const pinning = mode === 'pins';
+function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable, mode = 'rooms', pins = [], selectedPin = null, onSelectPin, onPlace, openings = [], selectedOpening = null, onSelectOpening, onMoveOpening, onRemoveOpening }) {
+    // Pins and doors or windows are placed with a click; rooms are dragged.
+    const pinning = mode === 'pins' || mode === 'openings';
     const box = useRef(null);
     const drag = useRef(null);
+    // Pinning without a mouse: the plan takes focus, the arrow keys move a
+    // marker (Shift for bigger steps) and Enter pins there.
+    const [aim, setAim] = useState(null);
     const ratio = plan.width && plan.height ? `${plan.width} / ${plan.height}` : undefined;
 
     const pointAt = (e) => {
@@ -74,14 +126,39 @@ function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable
         onChange(room.key, { outline: room.outline.map((p, i) => (i === index ? [round(clamp(p[0] + delta[0])), round(clamp(p[1] + delta[1]))] : p)) });
     };
 
+    const keyPinning = pinning && editable;
+    const aimKey = (e) => {
+        if (e.target !== e.currentTarget) return;
+        const step = e.shiftKey ? STEP * 10 : STEP;
+        const keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+        const at = aim ?? [0.5, 0.5];
+        if (keys[e.key]) {
+            e.preventDefault();
+            setAim([round(clamp(at[0] + keys[e.key][0])), round(clamp(at[1] + keys[e.key][1]))]);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onPlace?.(...at);
+        }
+    };
+    const aimRoom = aim && rooms.find((room) => insideOutline(aim, room.outline));
+
     return (
         <div
             ref={box}
             onPointerMove={move}
             onPointerUp={end}
             onPointerCancel={end}
-            onClick={(e) => pinning && editable && onPlace?.(...pointAt(e))}
-            className={`relative w-full touch-none select-none overflow-hidden rounded-xl bg-white ${pinning && editable ? 'cursor-crosshair' : ''}`}
+            onClick={(e) => keyPinning && onPlace?.(...pointAt(e))}
+            {...(keyPinning ? {
+                tabIndex: 0,
+                role: 'application',
+                'aria-label': `The plan. Move the marker with the arrow keys (Shift for bigger steps), then press Enter to ${mode === 'openings' ? 'add a door or window' : 'pin'} there.`,
+                'aria-describedby': 'plan-aim-status',
+                onKeyDown: aimKey,
+                onFocus: (e) => e.target === e.currentTarget && setAim((at) => at ?? [0.5, 0.5]),
+                onBlur: (e) => e.target === e.currentTarget && setAim(null),
+            } : {})}
+            className={`relative w-full touch-none select-none overflow-hidden rounded-xl bg-white ${keyPinning ? 'cursor-crosshair focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60' : ''}`}
             style={{ aspectRatio: ratio }}
         >
             {plan.image_url && <img src={plan.image_url} alt={`Floor plan: ${plan.title}`} draggable={false} className="block h-full w-full object-contain" />}
@@ -111,7 +188,50 @@ function Editor({ plan, rooms, zonesById, selected, onSelect, onChange, editable
                     </span>
                 );
             })}
-            {pinning && pins.map((pin) => <PinMarker key={pin.id} pin={pin} selected={pin.id === selectedPin} onSelect={onSelectPin} />)}
+            {mode === 'pins' && pins.map((pin) => <PinMarker key={pin.id} pin={pin} selected={pin.id === selectedPin} onSelect={onSelectPin} />)}
+            {mode === 'openings' && openings.map((o) => {
+                const kind = OPENING_KINDS.find((k) => k.value === o.kind) ?? OPENING_KINDS[0];
+                const isSelected = o.key === selectedOpening;
+                const label = `${openingName(o, openings)}${editable ? ' (arrow keys move it, Delete removes it)' : ''}`;
+                return (
+                    <button
+                        key={o.key}
+                        type="button"
+                        aria-label={label}
+                        aria-pressed={isSelected}
+                        title={label}
+                        style={{ left: `${o.at[0] * 100}%`, top: `${o.at[1] * 100}%` }}
+                        onClick={(e) => { e.stopPropagation(); onSelectOpening?.(isSelected ? null : o.key); }}
+                        onKeyDown={(e) => {
+                            if (!editable) return;
+                            const keys = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] };
+                            if (keys[e.key]) {
+                                e.preventDefault();
+                                onMoveOpening?.(o.key, [round(clamp(o.at[0] + keys[e.key][0])), round(clamp(o.at[1] + keys[e.key][1]))]);
+                            } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                                e.preventDefault();
+                                onRemoveOpening?.(o.key);
+                                // Back to the plan, aiming where it was.
+                                setAim(o.at);
+                                box.current?.focus();
+                            }
+                        }}
+                        className={`absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[10px] text-white shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${o.kind === 'window' ? 'bg-indigo-600' : 'bg-stone-600'} ${isSelected ? 'border-[#DC143C] ring-2 ring-[#DC143C]' : 'border-white'}`}
+                    >
+                        <i aria-hidden="true" className={`fas ${kind.icon}`} />
+                    </button>
+                );
+            })}
+            {keyPinning && aim && (
+                <span aria-hidden="true" style={{ left: `${aim[0] * 100}%`, top: `${aim[1] * 100}%` }} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-2xl text-[#DC143C] drop-shadow">
+                    <i className="fas fa-crosshairs" />
+                </span>
+            )}
+            {keyPinning && (
+                <span id="plan-aim-status" aria-live="polite" className="sr-only">
+                    {aim ? `Marker ${Math.round(aim[0] * 100)}% across, ${Math.round(aim[1] * 100)}% down${aimRoom ? `, in ${aimRoom.name}` : ', in no room'}.` : ''}
+                </span>
+            )}
             {editable && !pinning && rooms.filter((r) => r.key === selected).flatMap((room) => room.outline.map(([x, y], i) => (
                 <button
                     key={`${room.key}-${i}`}
@@ -331,6 +451,10 @@ function PinDetails({ pin, roomName, editable, onClose }) {
  */
 export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} }) {
     const [rooms, setRooms] = useState(plan.rooms);
+    const [openings, setOpenings] = useState(plan.openings ?? []);
+    const [level, setLevel] = useState(plan.level ?? 0);
+    const [selectedOpening, setSelectedOpening] = useState(null);
+    const [openingKind, setOpeningKind] = useState('door');
     const pins = plan.pins ?? [];
     const [mode, setMode] = useState(plan.rooms.length ? 'pins' : 'rooms');
     const [selectedPin, setSelectedPin] = useState(null);
@@ -340,15 +464,21 @@ export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} 
     const [makeZones, setMakeZones] = useState(true);
     // Server errors per room, by its place in the list ("rooms.2.name").
     const [roomErrors, setRoomErrors] = useState({});
+    const [openingErrors, setOpeningErrors] = useState({});
+    const [levelError, setLevelError] = useState(null);
     const zonesById = Object.fromEntries(zones.map((z) => [z.id, z]));
     const reading = plan.read_status === 'reading';
     useUnsavedChangesGuard(dirty);
 
     // What Claude read (or another person saved) replaces the rooms while nothing is being edited here.
     useEffect(() => {
-        if (!dirty) setRooms(plan.rooms);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the server's rooms only
-    }, [plan.rooms]);
+        if (!dirty) {
+            setRooms(plan.rooms);
+            setOpenings(plan.openings ?? []);
+            setLevel(plan.level ?? 0);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the server's plan only
+    }, [plan.rooms, plan.openings, plan.level]);
 
     // While Claude reads, look again every few seconds.
     useEffect(() => {
@@ -373,10 +503,28 @@ export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} 
         setSelected(null);
         setDirty(true);
     };
+    const addOpening = (x, y) => {
+        nextKey += 1;
+        const opening = { key: `new-${Date.now()}-${nextKey}`, kind: openingKind, at: snapToWall([x, y], rooms, planRatio(plan)), width_m: null };
+        setOpenings((list) => [...list, opening]);
+        setSelectedOpening(opening.key);
+        setDirty(true);
+    };
+    const changeOpening = (key, patch) => {
+        setOpenings((list) => list.map((o) => (o.key === key ? { ...o, ...patch } : o)));
+        setDirty(true);
+    };
+    const removeOpening = (key) => {
+        setOpenings((list) => list.filter((o) => o.key !== key));
+        setSelectedOpening(null);
+        setDirty(true);
+    };
 
     const save = useAction(
         () => visit('patch', route('floor-plans.update', plan.id), {
             rooms: rooms.map(({ key, name, zone_id, area_m2, outline }) => ({ key: key.startsWith('new-') ? null : key, name, zone_id, area_m2, outline })),
+            openings: openings.map(({ key, kind, at, width_m }) => ({ key: key.startsWith('new-') ? null : key, kind, at, width_m })),
+            level,
             create_zones: makeZones,
         }),
         {
@@ -390,17 +538,37 @@ export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} 
                 setRoomErrors(byRoom);
                 const first = Object.keys(byRoom)[0];
                 if (first) setSelected(first);
+                const byOpening = {};
+                Object.entries(err?.errors || {}).forEach(([field, message]) => {
+                    const match = field.match(/^openings\.(\d+)\.(kind|width_m|at)/);
+                    if (match) (byOpening[openings[match[1]]?.key] ??= {})[match[2]] = message;
+                });
+                setOpeningErrors(byOpening);
+                const firstOpening = Object.keys(byOpening)[0];
+                setLevelError(err?.errors?.level ?? null);
+                // Show the panel the error is in.
+                if (first || err?.errors?.level) setMode('rooms');
+                else if (firstOpening) {
+                    setMode('openings');
+                    setSelectedOpening(firstOpening);
+                }
             },
             onSuccess: (page) => {
                 setRoomErrors({});
+                setOpeningErrors({});
+                setLevelError(null);
                 setDirty(false);
                 setSelected(null);
-                if (page?.props?.plan) setRooms(page.props.plan.rooms);
+                setSelectedOpening(null);
+                if (page?.props?.plan) {
+                    setRooms(page.props.plan.rooms);
+                    setOpenings(page.props.plan.openings ?? []);
+                }
             },
         },
     );
     const read = useAction(() => visit('post', route('floor-plans.read', plan.id)), {
-        confirm: rooms.length ? { title: 'Read the rooms again?', message: 'The rooms read from the plan replace the rooms marked now.', confirmLabel: 'Read rooms' } : undefined,
+        confirm: rooms.length ? { title: 'Read the rooms again?', message: 'The rooms, doors and windows read from the plan replace those marked now.', confirmLabel: 'Read rooms' } : undefined,
         key: () => 'read',
         onSuccess: () => setDirty(false),
     });
@@ -418,11 +586,81 @@ export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} 
         .map((g) => ({ ...g, pins: pins.filter((p) => (p.room_key ?? null) === g.key || (g.key === null && p.room_key && !rooms.some((r) => r.key === p.room_key))) }))
         .filter((g) => g.pins.length > 0);
 
+    // The room a door or window is in: the room around it, else the room whose wall it is on.
+    const roomOf = (at) => (rooms.find((r) => insideOutline(at, r.outline)) ?? nearestWall(at, rooms, planRatio(plan), 0.01)?.room)?.name;
+    const openingsPanel = (
+        <div className="space-y-4">
+            {can.update && (
+                <fieldset>
+                    <legend id="opening-kind-label" className="block text-sm font-medium text-gray-300 mb-1.5">What does a click add?</legend>
+                    <div role="radiogroup" aria-labelledby="opening-kind-label" aria-describedby="opening-kind-hint" className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-white/5 p-1 text-sm">
+                        {OPENING_KINDS.map((k) => (
+                            <button
+                                key={k.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={openingKind === k.value}
+                                onClick={() => setOpeningKind(k.value)}
+                                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-1.5 font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${openingKind === k.value ? 'bg-gradient-to-r from-[rgb(139,0,0)] to-[rgb(220,20,60)] text-white' : 'text-gray-400 hover:text-white'}`}
+                            >
+                                <i aria-hidden="true" className={`fas ${k.icon}`} />{k.label}
+                            </button>
+                        ))}
+                    </div>
+                    <p id="opening-kind-hint" className="text-xs text-gray-400 mt-1">It goes onto the nearest wall. The 3D view leaves a gap there.</p>
+                </fieldset>
+            )}
+            {openings.length === 0 ? (
+                <p className="text-sm text-white/50">No doors or windows yet.{can.update ? ` Choose Door or Window, then click the wall where it is.${can.read ? ' Read Rooms also finds them on the plan.' : ''}` : ''}</p>
+            ) : (
+                <ul className="space-y-1.5">
+                    {openings.map((o) => {
+                        const kind = OPENING_KINDS.find((k) => k.value === o.kind) ?? OPENING_KINDS[0];
+                        const id = `opening-${o.key}`;
+                        const room = roomOf(o.at);
+                        return (
+                            <li key={o.key}>
+                                {o.key === selectedOpening ? (
+                                    <div className="space-y-3 rounded-xl border border-[#DC143C]/40 bg-white/5 p-3">
+                                        <p className="text-[11px] font-bold text-gray-500">{[openingName(o, openings), room].filter(Boolean).join(' · ')}</p>
+                                        <div>
+                                            <InputLabel htmlFor={`${id}-kind`} value="Kind" />
+                                            <SelectInput id={`${id}-kind`} value={o.kind} disabled={!can.update} onChange={(e) => changeOpening(o.key, { kind: e.target.value })} aria-invalid={!!openingErrors[o.key]?.kind} aria-describedby={openingErrors[o.key]?.kind ? `${id}-kind-error` : undefined} className="mt-1 block w-full">
+                                                {OPENING_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+                                            </SelectInput>
+                                            <InputError id={`${id}-kind-error`} message={openingErrors[o.key]?.kind || openingErrors[o.key]?.at} className="mt-1" />
+                                        </div>
+                                        <div>
+                                            <InputLabel htmlFor={`${id}-width`} value="Width (m)" />
+                                            <TextInput id={`${id}-width`} type="number" min="0.3" max="6" step="0.05" value={o.width_m ?? ''} disabled={!can.update} onChange={(e) => changeOpening(o.key, { width_m: e.target.value === '' ? null : Number(e.target.value) })} placeholder={`${OPENING_WIDTH_M[o.kind]} if not given`} aria-invalid={!!openingErrors[o.key]?.width_m} aria-describedby={openingErrors[o.key]?.width_m ? `${id}-width-error` : undefined} className="mt-1 block w-full" />
+                                            <InputError id={`${id}-width-error`} message={openingErrors[o.key]?.width_m} className="mt-1" />
+                                        </div>
+                                        {can.update && (
+                                            <button type="button" onClick={() => removeOpening(o.key)} className="text-sm text-gray-400 hover:text-red-400">
+                                                <i aria-hidden="true" className="fas fa-trash mr-1.5" />Remove {kind.label.toLowerCase()}
+                                            </button>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <button type="button" onClick={() => setSelectedOpening(o.key)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-gray-300 transition hover:bg-white/5 hover:text-white">
+                                        <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] text-white ${o.kind === 'window' ? 'bg-indigo-600' : 'bg-stone-600'}`}><i className={`fas ${kind.icon}`} /></span>
+                                        <span className="min-w-0 flex-1 truncate">{openingName(o, openings)}</span>
+                                        <span className="shrink-0 text-xs text-white/40">{room ?? 'Not in a room'}</span>
+                                    </button>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </div>
+    );
+
     const pinsPanel = (
         <div className="space-y-4">
             {pins.length === 0 && (
                 <p className="text-sm text-white/50">
-                    No pins yet. {can.update ? 'Click the plan where something is: an issue, a photo taken there, or a note.' : ''}
+                    No pins yet. {can.update ? 'Click the plan where something is: an issue, a photo taken there, or a note. Or, from the keyboard, move to the plan, aim with the arrow keys and press Enter.' : ''}
                 </p>
             )}
             {pinGroups.map((group) => (
@@ -461,12 +699,25 @@ export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} 
                     icon: 'fa-map-pin',
                     subtitle: can.update ? 'Click the plan to pin something' : undefined,
                     content: pinsPanel,
+                } : mode === 'openings' ? {
+                    title: 'Doors & windows',
+                    icon: 'fa-door-open',
+                    subtitle: can.update ? 'Click a wall to add one' : undefined,
+                    content: openingsPanel,
                 } : {
                     title: 'Rooms',
                     icon: 'fa-vector-square',
                     subtitle: can.update ? 'Pick a room on the plan or here' : undefined,
                     content: (
                         <div className="space-y-3">
+                            <div>
+                                <InputLabel htmlFor="plan-level" value="Floor" />
+                                <SelectInput id="plan-level" value={level} disabled={!can.update} onChange={(e) => { setLevel(Number(e.target.value)); setDirty(true); }} aria-invalid={!!levelError} aria-describedby={levelError ? 'plan-level-error' : 'plan-level-hint'} className="mt-1 block w-full">
+                                    {LEVELS.map((l) => <option key={l} value={l}>{levelName(l)}</option>)}
+                                </SelectInput>
+                                <InputError id="plan-level-error" message={levelError} className="mt-1" />
+                                <p id="plan-level-hint" className="mt-1 text-xs text-white/50">The 3D view stacks the project&apos;s plans by floor.</p>
+                            </div>
                             {rooms.length === 0 && (
                                 <p className="text-sm text-white/50">
                                     No rooms yet. {can.update && (can.read ? 'Read them from the plan, or add them by hand.' : 'Add them by hand: Add Room, then drag its corners onto the walls.')}
@@ -518,7 +769,7 @@ export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} 
                         <p className="text-xs text-white/50">The outlines read from the plan are a first draft: pick a room to check its corners, name and zone, then Save.</p>
                     )}
                     <div role="group" aria-label="Show on the plan" className="flex flex-wrap items-center gap-2">
-                        {[{ value: 'pins', label: 'Pins', icon: 'fa-map-pin' }, { value: 'rooms', label: 'Rooms', icon: 'fa-vector-square' }].map((m) => (
+                        {[{ value: 'pins', label: 'Pins', icon: 'fa-map-pin' }, { value: 'rooms', label: 'Rooms', icon: 'fa-vector-square' }, { value: 'openings', label: 'Doors & windows', icon: 'fa-door-open' }].map((m) => (
                             <button
                                 key={m.value}
                                 type="button"
@@ -545,7 +796,12 @@ export default function FloorPlanShow({ plan, zones = [], photos = [], can = {} 
                         pins={pins}
                         selectedPin={selectedPin}
                         onSelectPin={setSelectedPin}
-                        onPlace={(x, y) => setPlacing([Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000])}
+                        onPlace={(x, y) => (mode === 'openings' ? addOpening(x, y) : setPlacing([Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000]))}
+                        openings={openings}
+                        selectedOpening={selectedOpening}
+                        onSelectOpening={setSelectedOpening}
+                        onMoveOpening={(key, at) => changeOpening(key, { at })}
+                        onRemoveOpening={removeOpening}
                     />
                     <PlanLegend />
                 </div>

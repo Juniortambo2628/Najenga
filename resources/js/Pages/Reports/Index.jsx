@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/react';
 import { useMemo } from 'react';
 import DashboardPage from '@/Components/DashboardPage';
 import EmptyState from '@/Components/EmptyState';
+import Button from '@/Components/Button';
 import useActiveProjectId from '@/Hooks/useActiveProjectId';
 import useRole from '@/Hooks/useRole';
 import useAction, { visit } from '@/Hooks/useAction';
@@ -38,10 +39,11 @@ function ReportList({ reports }) {
  * Weekly reports: each week's facts per zone from the records, written up
  * by Claude, for the switcher's project (or every project).
  */
-export default function ReportsIndex({ reports = [], projects = [], thisWeek }) {
+export default function ReportsIndex({ reports = [], projects = [], automatic = [], thisWeek }) {
     const [activeId] = useActiveProjectId();
     const project = projects.find((p) => String(p.id) === String(activeId)) ?? null;
-    const { canEdit } = useRole(project?.id);
+    const { canEdit, canManage } = useRole(project?.id);
+    const isAutomatic = project && automatic.includes(project.id);
     const shown = useMemo(() => (project ? reports.filter((r) => r.project_id === project.id) : reports), [reports, project]);
     const hasThisWeek = project && shown.some((r) => r.week_start === thisWeek);
 
@@ -50,6 +52,14 @@ export default function ReportsIndex({ reports = [], projects = [], thisWeek }) 
         key: () => 'write',
     });
     const canWrite = project && canEdit;
+    const toggle = useAction(() => visit('patch', route('reports.automatic', project.id), { auto: !isAutomatic }), {
+        confirm: () => (isAutomatic ? undefined : {
+            title: 'Send each Monday by itself?',
+            message: 'Every Monday morning last week\'s report is written and sent to everyone on the project: in Najenga, by email, and on WhatsApp.',
+            confirmLabel: 'Send each Monday',
+        }),
+        key: () => 'auto',
+    });
 
     return (
         <AuthenticatedLayout>
@@ -69,6 +79,21 @@ export default function ReportsIndex({ reports = [], projects = [], thisWeek }) 
                         : [],
                 }}
             >
+                {project && (canManage || isAutomatic) && (
+                    <div className="panel mb-6 flex flex-wrap items-center gap-3 p-4">
+                        <i aria-hidden="true" className={`fas fa-calendar-week ${isAutomatic ? 'text-emerald-400' : 'text-rose-300'}`} />
+                        <p className="min-w-0 flex-1 text-sm text-white/70">
+                            {isAutomatic
+                                ? 'Each Monday morning, last week\'s report is written and sent to everyone on the project.'
+                                : 'Reports are written and sent by hand. They can go out by themselves each Monday morning instead.'}
+                        </p>
+                        {canManage && (
+                            <Button type="button" variant={isAutomatic ? 'secondary' : 'primary'} onClick={() => toggle.run()} disabled={toggle.pending}>
+                                {isAutomatic ? 'Stop Sending Each Monday' : 'Send Each Monday'}
+                            </Button>
+                        )}
+                    </div>
+                )}
                 {shown.length === 0 ? (
                     <EmptyState
                         icon="fa-newspaper"

@@ -97,3 +97,67 @@ export function progressColour(progress) {
 
 /** How tall a room's walls stand for how far its zone was: a footing, rising to full height when done. */
 export const wallHeightFor = (progress) => WALL_HEIGHT_M * (0.12 + 0.88 * (progress ?? 0));
+
+/* Doors, windows and floors (docs/plan-drawings.md, step 3.3). */
+
+export const DOOR_TOP_M = 2.1;
+export const WINDOW_SILL_M = 0.9;
+export const OPENING_WIDTH_M = { door: 0.9, window: 1.2 };
+/** How far apart two floors stand: a storey and its slab. */
+export const FLOOR_STEP_M = WALL_HEIGHT_M + 0.3;
+/** How far from a wall a door or window may be drawn and still be in it. */
+const NEAR_WALL_M = 0.35;
+
+/** The floors a plan can be on: a basement to the ninth floor. */
+export const LEVELS = Array.from({ length: 11 }, (_, i) => i - 1);
+
+const ORDINALS = ['Ground', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+
+/** A floor's name: "Ground floor", "First floor", "Basement"... */
+export function levelName(level = 0) {
+    if (level === -1) return 'Basement';
+    if (level < -1) return `Basement ${-level}`;
+    return ORDINALS[level] ? `${ORDINALS[level]} floor` : `Floor ${level}`;
+}
+
+/**
+ * A wall with its doors and windows cut out: the pieces to build, each
+ * {from, to} metres along the wall and {bottom, top} metres up. A door leaves
+ * a lintel above it; a window a sill below and a lintel above. Openings are
+ * {kind, x, z, width} in metres; those not on this wall are ignored, and one
+ * overlapping another is left out.
+ */
+export function wallPieces([x1, z1, x2, z2], openings = [], height = WALL_HEIGHT_M) {
+    const length = Math.hypot(x2 - x1, z2 - z1);
+    if (!length) return [];
+    const ux = (x2 - x1) / length;
+    const uz = (z2 - z1) / length;
+    const gaps = openings
+        .map((o) => {
+            const along = (o.x - x1) * ux + (o.z - z1) * uz;
+            const off = Math.abs((o.x - x1) * uz - (o.z - z1) * ux);
+            const half = Math.min(o.width || OPENING_WIDTH_M[o.kind] || 1, length) / 2;
+            return { kind: o.kind, off, from: Math.max(0, along - half), to: Math.min(length, along + half), along };
+        })
+        .filter((g) => g.off <= NEAR_WALL_M && g.along > 0 && g.along < length && g.to - g.from > 0.05)
+        .sort((a, b) => a.from - b.from)
+        .reduce((kept, g) => (kept.length && g.from < kept[kept.length - 1].to ? kept : [...kept, g]), []);
+
+    const pieces = [];
+    let at = 0;
+    gaps.forEach((g) => {
+        if (g.from > at) pieces.push({ from: at, to: g.from, bottom: 0, top: height });
+        if (g.kind === 'window') pieces.push({ from: g.from, to: g.to, bottom: 0, top: Math.min(WINDOW_SILL_M, height) });
+        const lintel = Math.min(DOOR_TOP_M, height);
+        if (lintel < height) pieces.push({ from: g.from, to: g.to, bottom: lintel, top: height });
+        at = g.to;
+    });
+    if (at < length) pieces.push({ from: at, to: length, bottom: 0, top: height });
+    return pieces;
+}
+
+/** A plan's doors and windows in metres, for wallPieces. */
+export function openingsInMetres(plan, widthM = planWidthMetres(plan)) {
+    const ratio = planRatio(plan);
+    return (plan.openings || []).map((o) => ({ kind: o.kind, x: o.at[0] * widthM, z: o.at[1] * ratio * widthM, width: o.width_m || OPENING_WIDTH_M[o.kind] }));
+}

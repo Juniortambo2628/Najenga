@@ -25,8 +25,14 @@ class FloorPlanReader
         - area_m2: its floor area in square metres when the plan writes it or writes both
           dimensions; otherwise null. Don't estimate one from the drawing.
 
-        Leave out walls, doors, furniture, dimension lines, the title block and anything outside
-        the building's plot. If the image is not a floor plan, return no rooms.
+        Then list every door and window drawn on the plan's walls (a door is usually a gap with
+        a swing arc; a window a thin double or triple line within a wall). For each one give:
+        - kind: "door" or "window".
+        - x and y: the middle of the opening, on the wall, as fractions of the image as above.
+        - width_m: its width in metres when the plan writes it; otherwise null.
+
+        Leave out furniture, dimension lines, the title block and anything outside the building's
+        plot. If the image is not a floor plan, return no rooms and no openings.
         TXT;
 
     public function __construct(private ?Claude $claude = null)
@@ -44,6 +50,16 @@ class FloorPlanReader
      */
     public function read(string $image, string $mediaType): array
     {
+        return $this->readPlan($image, $mediaType)['rooms'];
+    }
+
+    /**
+     * The rooms and the doors and windows.
+     *
+     * @return array{rooms: list<array<string, mixed>>, openings: list<array{kind: string, at: array{0: float, 1: float}, width_m: float|null}>}
+     */
+    public function readPlan(string $image, string $mediaType): array
+    {
         if (! $this->available()) {
             throw new RuntimeException('Reading plans needs an Anthropic API key on the server (ANTHROPIC_API_KEY).');
         }
@@ -53,7 +69,27 @@ class FloorPlanReader
             throw new RuntimeException("Claude's answer couldn't be read. Try again, or draw the rooms by hand.");
         }
 
-        return self::clean($data['rooms']);
+        return ['rooms' => self::clean($data['rooms']), 'openings' => self::cleanOpenings($data['openings'] ?? [])];
+    }
+
+    /** Doors and windows with a kind and a point inside the image; a width only when sensible. */
+    public static function cleanOpenings(array $openings): array
+    {
+        $clamp = fn ($v) => round(min(1, max(0, (float) $v)), 4);
+        $out = [];
+        foreach (array_slice($openings, 0, 400) as $o) {
+            if (! in_array($o['kind'] ?? null, ['door', 'window'], true) || ! isset($o['x'], $o['y'])) {
+                continue;
+            }
+            $width = $o['width_m'] ?? null;
+            $out[] = [
+                'kind' => $o['kind'],
+                'at' => [$clamp($o['x']), $clamp($o['y'])],
+                'width_m' => is_numeric($width) && $width >= 0.3 && $width <= 6 ? round((float) $width, 2) : null,
+            ];
+        }
+
+        return $out;
     }
 
     /** Rooms with a name and at least three corners, each corner kept inside the image. */
@@ -111,8 +147,22 @@ class FloorPlanReader
                         'additionalProperties' => false,
                     ],
                 ],
+                'openings' => [
+                    'type' => 'array',
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'kind' => ['type' => 'string', 'enum' => ['door', 'window']],
+                            'x' => ['type' => 'number'],
+                            'y' => ['type' => 'number'],
+                            'width_m' => ['anyOf' => [['type' => 'number'], ['type' => 'null']]],
+                        ],
+                        'required' => ['kind', 'x', 'y', 'width_m'],
+                        'additionalProperties' => false,
+                    ],
+                ],
             ],
-            'required' => ['rooms'],
+            'required' => ['rooms', 'openings'],
             'additionalProperties' => false,
         ];
     }

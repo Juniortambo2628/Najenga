@@ -2,7 +2,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import DetailPage from '@/Components/DetailPage';
 import Button from '@/Components/Button';
-import { addDays, daysBetween, progressColour, progressOn, pinShownOn } from '@/Utils/plan3d';
+import { addDays, daysBetween, levelName, progressColour, progressOn, pinShownOn } from '@/Utils/plan3d';
 import formatDate, { shortDate, yearOf } from '@/Utils/formatDate';
 
 // three.js is large: it loads with this page only.
@@ -43,14 +43,24 @@ function ZoneProgress({ zone, progress, rooms, selected, onSelect }) {
 /**
  * The floor plan in 3D, with a slider through the project's dates: each
  * room's walls rise as its zone's checkpoints were signed off (or its
- * milestones completed), and pins appear when they were made.
+ * milestones completed), and pins appear when they were made. With the
+ * project's other plans, all the floors can stand one above the other.
  */
-export default function FloorPlanView3d({ plan, zones = [], range }) {
+export default function FloorPlanView3d({ plan, floors = [], zones = [], range }) {
     const total = Math.max(1, daysBetween(range.start, range.end));
     const todayStep = Math.min(total, daysBetween(range.start, range.today));
     const [step, setStep] = useState(todayStep);
     const [playing, setPlaying] = useState(false);
     const [selectedKey, setSelectedKey] = useState(null);
+    const [stacked, setStacked] = useState(false);
+    const shownFloors = useMemo(() => (stacked ? floors : []), [stacked, floors]);
+    // Every room shown, by the key the scene picks it with ("planId:key" on another floor).
+    const rooms = useMemo(() => [
+        ...plan.rooms.map((r) => ({ ...r, pickKey: r.key, floorName: null })),
+        ...shownFloors.flatMap((f) => f.rooms.map((r) => ({ ...r, pickKey: `${f.id}:${r.key}`, floorName: (f.level ?? 0) === (plan.level ?? 0) ? f.title : levelName(f.level ?? 0) }))),
+    ], [plan.rooms, plan.level, shownFloors]);
+    // Floors, not plans: two plans on one level are one floor.
+    const floorCount = new Set([plan, ...floors].map((f) => f.level ?? 0)).size;
     const date = addDays(range.start, step);
 
     // Play: run from where the slider is to the end, in about STEPS moves.
@@ -77,13 +87,13 @@ export default function FloorPlanView3d({ plan, zones = [], range }) {
     const zoneRows = useMemo(() => zones.map((zone) => ({
         zone,
         progress: progressOn(zone, date),
-        rooms: plan.rooms.filter((r) => r.zone_id === zone.id),
-    })).filter((row) => row.rooms.length > 0), [zones, date, plan.rooms]);
+        rooms: rooms.filter((r) => r.zone_id === zone.id),
+    })).filter((row) => row.rooms.length > 0), [zones, date, rooms]);
     const measured = zoneRows.filter((r) => r.progress !== null);
     const overall = measured.length ? Math.round((measured.reduce((sum, r) => sum + r.progress, 0) / measured.length) * 100) : null;
     const done = measured.filter((r) => r.progress >= 1).length;
-    const pinsShown = (plan.pins || []).filter((p) => pinShownOn(p, date)).length;
-    const selectedZoneId = plan.rooms.find((r) => r.key === selectedKey)?.zone_id ?? null;
+    const pinsShown = [plan, ...shownFloors].flatMap((f) => f.pins || []).filter((p) => pinShownOn(p, date)).length;
+    const selectedZoneId = rooms.find((r) => r.pickKey === selectedKey)?.zone_id ?? null;
     const pick = useCallback((key) => setSelectedKey(key), []);
 
     return (
@@ -94,7 +104,7 @@ export default function FloorPlanView3d({ plan, zones = [], range }) {
                 parent={{ label: 'Floor plans', href: route('floor-plans.index') }}
                 summary={[
                     { label: 'On', value: shortDate(date), icon: 'fa-calendar-day', hint: step === todayStep ? `Today, ${yearOf(date)}` : yearOf(date) },
-                    { label: 'Overall', value: overall === null ? '—' : `${overall}%`, icon: 'fa-chart-simple', hint: 'Average of the zones on the plan' },
+                    { label: 'Overall', value: overall === null ? '—' : `${overall}%`, icon: 'fa-chart-simple', hint: stacked ? 'Average of the zones on every floor' : 'Average of the zones on the plan' },
                     { label: 'Zones done', value: `${done}/${zoneRows.length}`, icon: 'fa-border-all' },
                     { label: 'Pins', value: pinsShown, icon: 'fa-map-pin', hint: 'Made by this day' },
                 ]}
@@ -113,9 +123,9 @@ export default function FloorPlanView3d({ plan, zones = [], range }) {
                                     key={row.zone.id}
                                     zone={row.zone}
                                     progress={row.progress}
-                                    rooms={row.rooms.map((r) => r.name)}
+                                    rooms={row.rooms.map((r) => (r.floorName ? `${r.name} (${r.floorName})` : r.name))}
                                     selected={row.zone.id === selectedZoneId}
-                                    onSelect={() => setSelectedKey(row.zone.id === selectedZoneId ? null : row.rooms[0].key)}
+                                    onSelect={() => setSelectedKey(row.zone.id === selectedZoneId ? null : row.rooms[0].pickKey)}
                                 />
                             ))}
                         </div>
@@ -127,11 +137,26 @@ export default function FloorPlanView3d({ plan, zones = [], range }) {
                 ]}
             >
                 <div className="flex h-full min-h-[22rem] flex-col gap-3">
+                    {floorCount > 1 && (
+                        <div role="group" aria-label="Floors shown" className="flex flex-wrap items-center gap-2">
+                            {[{ value: false, label: levelName(plan.level ?? 0), icon: 'fa-square' }, { value: true, label: `All ${floorCount} floors`, icon: 'fa-layer-group' }].map((m) => (
+                                <button
+                                    key={String(m.value)}
+                                    type="button"
+                                    onClick={() => { setStacked(m.value); setSelectedKey(null); }}
+                                    aria-pressed={stacked === m.value}
+                                    className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm transition ${stacked === m.value ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'}`}
+                                >
+                                    <i aria-hidden="true" className={`fas ${m.icon} text-xs`} />{m.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <div className="relative min-h-[16rem] flex-1">
                         <Suspense fallback={<p className="py-20 text-center text-gray-400">Loading the 3D view…</p>}>
                             {/* What the picture shows is in the side panel, for each zone. */}
-                            <div role="img" aria-label={`The plan in 3D on ${formatDate(date)}. Each zone's progress is listed beside it.`} className="absolute inset-0">
-                                <PlanScene plan={plan} zones={zones} date={date} selectedKey={selectedKey} onPick={pick} />
+                            <div role="img" aria-label={`${stacked ? `All ${floorCount} floors` : 'The plan'} in 3D on ${formatDate(date)}. Each zone's progress is listed beside it.`} className="absolute inset-0">
+                                <PlanScene plan={plan} floors={shownFloors} zones={zones} date={date} selectedKey={selectedKey} onPick={pick} />
                             </div>
                         </Suspense>
                         <p aria-hidden="true" className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-white/50">Drag to turn, scroll or pinch to zoom, click a room to pick it</p>

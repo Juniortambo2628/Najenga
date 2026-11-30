@@ -93,6 +93,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/expenses/{expense}', [\App\Http\Controllers\ExpenseController::class, 'destroy'])->name('expenses.destroy');
     Route::post('/expenses/{expense}/receipt', [\App\Http\Controllers\ExpenseController::class, 'uploadReceipt'])->name('expenses.receipt.upload');
     Route::delete('/expenses/{expense}/receipt', [\App\Http\Controllers\ExpenseController::class, 'removeReceipt'])->name('expenses.receipt.remove');
+    Route::post('/expenses/{expense}/receipt/uploaded', [\App\Http\Controllers\ExpenseController::class, 'useUploadedReceipt'])->name('expenses.receipt.uploaded');
+    // PDFs and images already uploaded to a project, to use instead of a second copy
+    Route::get('/projects/{project}/uploaded-files', [\App\Http\Controllers\UploadedFileController::class, 'index'])->name('projects.uploaded-files');
 
     // Photos
     Route::get('/photos', [\App\Http\Controllers\PhotoController::class, 'index'])->name('photos');
@@ -161,6 +164,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/reports', [\App\Http\Controllers\ReportController::class, 'store'])->name('reports.store');
     Route::get('/reports/{report}', [\App\Http\Controllers\ReportController::class, 'show'])->name('reports.show');
     Route::post('/reports/{report}/send', [\App\Http\Controllers\ReportController::class, 'send'])->name('reports.send');
+    Route::patch('/projects/{project}/weekly-reports', [\App\Http\Controllers\ReportController::class, 'automatic'])->name('reports.automatic');
 
     // Zones: a project's parts (docs/plan-drawings.md, phase 1)
     Route::get('/zones', [\App\Http\Controllers\ZoneController::class, 'index'])->name('zones.index');

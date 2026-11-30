@@ -24,6 +24,7 @@ class Document extends Model implements HasMedia
         'zone_id',
         'user_id',
         'folder_id',
+        'content_hash',
         'filename',
         'original_name',
         'file_path',

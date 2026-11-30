@@ -58,6 +58,9 @@ return [
         // window (docs/setup-planning-and-reminders.md, part 3). Its body
         // takes {{1}} what it is and {{2}} when (and where).
         'whatsapp_reminder_template' => env('META_WHATSAPP_REMINDER_TEMPLATE'),
+        // An approved template for weekly reports: {{1}} the project and week, {{2}} the
+        // summary, {{3}} the link. Without one, reports go on WhatsApp only inside the 24-hour window.
+        'whatsapp_report_template' => env('META_WHATSAPP_REPORT_TEMPLATE'),
         'whatsapp_template_language' => env('META_WHATSAPP_TEMPLATE_LANGUAGE', 'en'),
     ],
 

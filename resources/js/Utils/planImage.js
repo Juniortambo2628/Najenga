@@ -61,3 +61,13 @@ export async function urlToPlanImage(url, mimeType) {
     const blob = await response.blob();
     return fileToPlanImage(new File([blob], mimeType === 'application/pdf' ? 'drawing.pdf' : 'drawing', { type: mimeType || blob.type }));
 }
+
+/** An image's width and height, by loading it. */
+export function imageSize(url) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        img.onerror = () => reject(new Error('The image could not be opened.'));
+        img.src = url;
+    });
+}

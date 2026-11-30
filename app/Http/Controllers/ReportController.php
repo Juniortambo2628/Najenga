@@ -6,12 +6,11 @@ use App\Http\Page;
 use App\Jobs\WriteWeeklyReport;
 use App\Models\Project;
 use App\Models\WeeklyReport;
-use App\Notifications\WeeklyReportNotification;
 use App\Services\Reports\WeeklyFacts;
 use App\Services\Reports\WeeklyReportWriter;
+use App\Services\Reports\WeeklyReports;
 use App\Traits\HasProjectScope;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * Weekly reports (docs/plan-drawings.md, step 4.3): the week's facts per
@@ -41,12 +40,13 @@ class ReportController extends Controller
                     'sent_at' => $r->sent_at?->toIso8601String(),
                 ])->values(),
             'projects' => $projects,
+            'automatic' => Project::whereIn('id', $projects->pluck('id'))->where('weekly_report_auto', true)->pluck('id')->values(),
             'thisWeek' => WeeklyFacts::weekStart()->toDateString(),
         ]);
     }
 
     /** This week's report for a project: its facts now, and Claude's write-up after the response. */
-    public function store(Request $request, WeeklyReportWriter $writer)
+    public function store(Request $request, WeeklyReports $reports, WeeklyReportWriter $writer)
     {
         $data = $request->validate([
             'project_id' => 'required|exists:projects,id,deleted_at,NULL',
@@ -55,27 +55,27 @@ class ReportController extends Controller
         $project = Project::findOrFail($data['project_id']);
         $this->authorize('update', $project);
 
-        $start = WeeklyFacts::weekStart($data['week'] ?? null);
-        // Compared as a date: the column can hold "2026-11-23" or "2026-11-23 00:00:00".
-        $report = WeeklyReport::where('project_id', $project->id)->whereDate('week_start', $start->toDateString())->first()
-            ?? new WeeklyReport(['project_id' => $project->id, 'week_start' => $start->toDateString()]);
-        $report->fill(
-            [
-                'user_id' => $request->user()->id,
-                'week_end' => $start->addDays(6)->toDateString(),
-                'facts' => WeeklyFacts::for($project, $start),
-                'summary' => null,
-                'error' => null,
-                'status' => $writer->available() ? 'writing' : 'facts',
-            ],
-        )->save();
-        if ($writer->available()) {
+        $report = $reports->prepare($project, WeeklyFacts::weekStart($data['week'] ?? null), $request->user()->id);
+        if ($report->status === 'writing') {
             WriteWeeklyReport::dispatch($report)->afterResponse();
         }
 
         return redirect()->route('reports.show', $report)->with('success', $writer->available()
             ? 'The facts are in. Claude is writing them up.'
             : 'Report made from the records.');
+    }
+
+    /** Whether the project's report is written and sent by itself each Monday: the project's owners decide. */
+    public function automatic(Request $request, Project $project)
+    {
+        $this->authorize('share', $project);
+        $data = $request->validate(['auto' => 'required|boolean']);
+
+        $project->update(['weekly_report_auto' => $data['auto']]);
+
+        return redirect()->back()->with('success', $data['auto']
+            ? 'Each Monday morning, last week\'s report goes to everyone on the project.'
+            : 'Weekly reports are written and sent by hand again.');
     }
 
     public function show(Request $request, WeeklyReport $report)
@@ -103,7 +103,7 @@ class ReportController extends Controller
     }
 
     /** To everyone on the project: in the app, by email, and on WhatsApp where Meta allows it. */
-    public function send(Request $request, WeeklyReport $report)
+    public function send(Request $request, WeeklyReport $report, WeeklyReports $reports)
     {
         $this->authorize('update', $report->project);
 
@@ -111,10 +111,8 @@ class ReportController extends Controller
             return redirect()->back()->with('error', 'Claude is still writing it up. Send it when it is done.');
         }
 
-        $people = $report->project->members();
-        Notification::send($people, new WeeklyReportNotification($report));
-        $report->update(['sent_at' => now(), 'sent_to' => $people->count()]);
+        $count = $reports->send($report);
 
-        return redirect()->back()->with('success', sprintf('Sent to %d %s', $people->count(), $people->count() === 1 ? 'person' : 'people'));
+        return redirect()->back()->with('success', sprintf('Sent to %d %s', $count, $count === 1 ? 'person' : 'people'));
     }
 }

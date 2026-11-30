@@ -75,11 +75,21 @@ class DocumentController extends Controller
 
         $uploadedDocuments = [];
         $errors = [];
+        $skipped = [];
 
         if ($request->hasFile('documents')) {
             foreach ($request->file('documents') as $index => $file) {
+                // The same file is already in this project: keep the one copy.
+                $hash = hash_file('sha256', $file->getRealPath());
+                if (Document::where('project_id', $projectId)->where('content_hash', $hash)->exists()) {
+                    $skipped[] = $file->getClientOriginalName();
+
+                    continue;
+                }
+
                 try {
                     $document = Document::create([
+                        'content_hash' => $hash,
                         'user_id' => $request->user()->id,
                         'project_id' => $projectId,
                         'folder_id' => $request->folder_id ?: null,
@@ -110,6 +120,14 @@ class DocumentController extends Controller
             }
         }
 
+        if (empty($uploadedDocuments) && empty($errors) && !empty($skipped)) {
+            $message = count($skipped) === 1
+                ? sprintf('"%s" is already in this project\'s documents: nothing new to upload.', $skipped[0])
+                : sprintf('These %d files are already in this project\'s documents: nothing new to upload.', count($skipped));
+
+            return $this->respondOrRedirect($request, $message, response()->json(['message' => $message, 'documents' => [], 'skipped' => $skipped]));
+        }
+
         if (empty($uploadedDocuments) && !empty($errors)) {
             $message = 'Upload failed';
 
@@ -119,11 +137,12 @@ class DocumentController extends Controller
             ));
         }
 
-        $message = 'Documents uploaded successfully';
+        $message = 'Documents uploaded successfully'.($skipped ? sprintf(' (%d already here, not uploaded again)', count($skipped)) : '');
 
         return $this->respondOrRedirect($request, $message, response()->json([
             'message' => $message,
             'documents' => $uploadedDocuments,
+            'skipped' => $skipped ?: null,
             'errors' => $errors ?: null,
         ]));
     }

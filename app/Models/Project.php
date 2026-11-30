@@ -30,6 +30,7 @@ class Project extends Model implements Workspace
         'budget',
         'currency',
         'location',
+        'weekly_report_auto',
     ];
 
     protected static function booted(): void
@@ -90,6 +91,7 @@ class Project extends Model implements Workspace
             'start_date' => 'date',
             'end_date' => 'date',
             'budget' => 'decimal:2',
+            'weekly_report_auto' => 'boolean',
         ];
     }
 
