@@ -125,6 +125,7 @@ export const TEST_ROUTES = {
     'receipt.verification': '/receipt-verification',
     'receipts.analyze': '/receipts/analyze',
     'receipts.analyze-bulk': '/receipts/analyze-bulk',
+    'receipts.analyze-uploaded': '/receipts/analyze-uploaded',
     'receipts.destroy': '/receipts/{receipt}',
     'receipts.edit': '/receipts/{receipt}/edit',
     'receipts.index': '/receipts',

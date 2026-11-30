@@ -222,6 +222,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/receipts/{receipt}', [\App\Http\Controllers\ReceiptController::class, 'destroy'])->name('receipts.destroy');
     Route::post('/receipts/{receipt}/read-again', [\App\Http\Controllers\ReceiptController::class, 'readAgain'])->name('receipts.read-again');
     Route::post('/receipts/analyze', [\App\Http\Controllers\ReceiptController::class, 'analyze'])->name('receipts.analyze');
+    Route::post('/receipts/analyze-uploaded', [\App\Http\Controllers\ReceiptController::class, 'analyzeUploaded'])->name('receipts.analyze-uploaded');
     Route::post('/receipts/analyze-bulk', [\App\Http\Controllers\ReceiptController::class, 'analyzeBulk'])->name('receipts.analyze-bulk');
     Route::post('/receipts/store', [\App\Http\Controllers\ReceiptController::class, 'store'])->name('receipts.store');
     Route::post('/receipts/store-bulk', [\App\Http\Controllers\ReceiptController::class, 'storeBulk'])->name('receipts.store-bulk');

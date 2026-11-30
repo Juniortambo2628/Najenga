@@ -132,4 +132,30 @@ class UploadedFilesTest extends TestCase
 
         $this->assertSame(1, Document::where('project_id', $this->project->id)->count());
     }
+
+    public function test_the_expense_sheet_reads_an_uploaded_file_in_place(): void
+    {
+        $ocr = $this->createMock(\App\Services\OcrService::class);
+        $ocr->method('extractText')->willReturn([
+            'success' => true,
+            'text' => 'QA1B23CDEF Confirmed. Ksh4,350.00 paid to KAMAU HARDWARE. on 5/11/26 at 10:02 AM. New M-PESA balance is Ksh12,000.00. Transaction cost, Ksh0.00.',
+            'source' => 'test-fixture',
+        ]);
+        $this->app->instance(\App\Services\OcrService::class, $ocr);
+        $photo = $this->photo();
+        $before = Media::count();
+
+        $this->actingAs($this->owner)->postJson('/receipts/analyze-uploaded', ['project_id' => $this->project->id, 'kind' => 'photo', 'id' => $photo->id])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('extracted.amount', 4350)
+            ->assertJsonPath('extracted.reference_number', 'QA1B23CDEF');
+        $this->assertSame($before, Media::count());
+
+        // Another project's file, or a stranger: no.
+        $other = $this->photo(Project::factory()->create());
+        $this->actingAs($this->owner)->postJson('/receipts/analyze-uploaded', ['project_id' => $this->project->id, 'kind' => 'photo', 'id' => $other->id])->assertStatus(422);
+        $this->actingAs(User::factory()->create(['role' => 'client']))
+            ->postJson('/receipts/analyze-uploaded', ['project_id' => $this->project->id, 'kind' => 'photo', 'id' => $photo->id])->assertForbidden();
+    }
 }

@@ -7,6 +7,18 @@ import * as XLSX from 'xlsx';
 import { EXPENSE_CATEGORIES, PAYMENT_LABELS, PAYMENT_METHOD_VALUES } from '@/Config/expenses';
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { confirmAction } from '@/Utils/feedback';
+import axios from 'axios';
+import useAction from '@/Hooks/useAction';
+import { UploadedFileList } from '@/Components/UploadedFilePicker';
+
+/**
+ * What the receipt reader found, in the names the sheet's rows use: the
+ * upload reader says merchant and total, the in-place reader title and amount.
+ */
+export function receiptFields(extracted) {
+    if (!extracted) return {};
+    return { ...extracted, title: extracted.title ?? extracted.merchant, amount: extracted.amount ?? extracted.total };
+}
 
 ModuleRegistry.registerModules([AllCommunityModule, ValidationModule]);
 
@@ -348,6 +360,15 @@ function parseSpreadsheet(file) {
     });
 }
 
+/**
+ * Every row needs its own _rowId: rows are found by it (apply a receipt, bulk
+ * category, project and delete). Saved expenses from the server come without
+ * one, and undefined === undefined matched every saved row at once.
+ */
+export function withRowIds(rows = []) {
+    return rows.map((r) => (r._rowId ? r : { ...r, _rowId: r.id ? `expense-${r.id}` : generateRowId() }));
+}
+
 function loadDraft() {
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
@@ -378,8 +399,8 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
 
     const [rowData, setRowData] = useState(() => {
         const draft = loadDraft();
-        if (draft && draft.length > 0) return draft;
-        return expenses || [];
+        if (draft && draft.length > 0) return withRowIds(draft);
+        return withRowIds(expenses || []);
     });
     const [selectedRows, setSelectedRows] = useState([]);
     const [importing, setImporting] = useState(false);
@@ -389,12 +410,16 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
     const [receiptVerifyRow, setReceiptVerifyRow] = useState(null);
     const [receiptAnalyzing, setReceiptAnalyzing] = useState(false);
     const [receiptData, setReceiptData] = useState(null);
+    // Picking a file already uploaded to the row's project, instead of a new upload.
+    const [choosingUploaded, setChoosingUploaded] = useState(false);
+    const chooseUploadedLink = useRef(null);
+    const backToChooseLink = () => requestAnimationFrame(() => chooseUploadedLink.current?.focus());
 
     const unsavedCount = useMemo(() => rowData.filter(r => !r.id).length, [rowData]);
     const hasChanges = unsavedCount > 0;
 
     useEffect(() => {
-        setRowData(expenses || []);
+        setRowData(withRowIds(expenses || []));
     }, [expenses]);
 
     useEffect(() => {
@@ -439,6 +464,44 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
         return Object.entries(map).sort((a, b) => b[1].total - a[1].total);
     }, [rowData]);
 
+    // A file already uploaded: read in place, then (on Apply) linked as the row's receipt.
+    const readUploaded = useAction(
+        (file, projectId) => axios.post(route('receipts.analyze-uploaded'), { project_id: projectId, kind: file.kind, id: file.id }),
+        {
+            error: 'Couldn\'t use that file',
+            onSuccess: (res, file, projectId) => {
+                setChoosingUploaded(false);
+                // The list is gone: on to the result's main button.
+                requestAnimationFrame(() => document.getElementById('receipt-result-action')?.focus());
+                setReceiptData({ extracted: receiptFields(res.data.extracted), raw: res.data.text, file: { kind: file.kind, id: file.id, project_id: projectId } });
+            },
+        },
+    );
+    // The list stays open while the file is read, so a failure leaves it there to pick again.
+    const handleUploadedPick = (file, row) => readUploaded.run(file, Number(row.project_id || defaultProjectId));
+    // A saved row: the picked file becomes its receipt now (no copy).
+    const linkNow = useAction(
+        (row, file) => axios.post(route('expenses.receipt.uploaded', row.id), { kind: file.kind, id: file.id }),
+        {
+            success: 'Receipt set',
+            error: 'Couldn\'t use that file',
+            onSuccess: (res, row) => {
+                setRowData(prev => prev.map(r => (r._rowId === row._rowId ? { ...r, receipt_url: res.data.receipt_url } : r)));
+                setReceiptVerifyRow(null);
+                setReceiptData(null);
+            },
+        },
+    );
+    // Rows just saved that were given a file: link each now it has an id.
+    const linkSaved = useAction(
+        async (links) => {
+            const results = await Promise.allSettled(links.map(l => axios.post(route('expenses.receipt.uploaded', l.id), { kind: l.file.kind, id: l.file.id })));
+            const failed = results.filter(r => r.status === 'rejected').length;
+            if (failed) throw new Error(`Couldn't set ${failed} receipt${failed === 1 ? '' : 's'}: open the expense to set it`);
+        },
+        { error: (err) => err.message, only: ['expenses'] },
+    );
+
     const handleBatchSave = useCallback(async () => {
         const unsaved = rowData.filter(r => !r.id);
         if (unsaved.length === 0) {
@@ -482,6 +545,11 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
                     });
                     return next;
                 });
+                // Rows given a file already uploaded: link it now they have an id.
+                const links = data.saved
+                    .map(s => ({ id: s.id, file: unsaved[s.index]?._receiptFile }))
+                    .filter(l => l.id && l.file);
+                if (links.length) linkSaved.run(links);
                 toast.success(`Saved ${data.saved_count} expenses${data.error_count > 0 ? ` (${data.error_count} failed)` : ''}`);
                 setSaveStatus('saved');
                 localStorage.removeItem(STORAGE_KEY);
@@ -495,7 +563,7 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
             toast.error('Failed to save: ' + err.message);
             setSaveStatus('error');
         }
-    }, [rowData]);
+    }, [rowData, linkSaved]);
 
     const columnDefs = useMemo(() => ([
         {
@@ -504,8 +572,9 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
             width: 40,
             pinned: 'left',
             cellRenderer: (p) => {
-                if (p.data?.id) return '<span title="Saved" style="color:#22c55e"><i class="fas fa-check-circle"></i></span>';
-                return '<span title="Unsaved draft" style="color:#eab308"><i class="fas fa-clock"></i></span>';
+                // React elements: the grid shows a returned string as text, not markup.
+                if (p.data?.id) return <span title="Saved" className="text-green-500"><i aria-hidden="true" className="fas fa-check-circle" /><span className="sr-only">Saved</span></span>;
+                return <span title="Unsaved draft" className="text-yellow-500"><i aria-hidden="true" className="fas fa-clock" /><span className="sr-only">Unsaved draft</span></span>;
             },
             resizable: false,
             sortable: false,
@@ -560,13 +629,17 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
             cellRenderer: (p) => {
                 const d = p.data;
                 if (d?.receipt_url) {
-                    return '<span title="Receipt attached" style="color:#22c55e;cursor:pointer"><i class="fas fa-file-image"></i></span>';
+                    return <span title="Receipt attached" className="cursor-pointer text-green-500"><i aria-hidden="true" className="fas fa-file-image" /><span className="sr-only">Receipt attached</span></span>;
                 }
-                return '<span title="Attach receipt" style="color:#6b7280;cursor:pointer"><i class="fas fa-paperclip"></i></span>';
+                if (d?._receiptFile) {
+                    return <span title="Receipt chosen: attached when the row is saved" className="cursor-pointer text-yellow-500"><i aria-hidden="true" className="fas fa-file-circle-plus" /><span className="sr-only">Receipt chosen</span></span>;
+                }
+                return <span title="Attach receipt" className="cursor-pointer text-gray-500"><i aria-hidden="true" className="fas fa-paperclip" /><span className="sr-only">Attach receipt</span></span>;
             },
             onCellClicked: (p) => {
                 setReceiptVerifyRow(p.data);
                 setReceiptData(null);
+                setChoosingUploaded(false);
             },
             resizable: false,
             sortable: false,
@@ -741,7 +814,7 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
             });
             const data = await res.json();
             if (data.success) {
-                setReceiptData({ extracted: data.extracted, raw: data.text, tempPath: data.temp_path });
+                setReceiptData({ extracted: receiptFields(data.extracted), raw: data.text, tempPath: data.temp_path });
             } else {
                 toast.error('OCR failed');
             }
@@ -752,7 +825,7 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
         }
     }, []);
 
-    const handleReceiptApply = useCallback((rowData, extracted) => {
+    const handleReceiptApply = useCallback((rowData, extracted, file = null) => {
         setRowData(prev => prev.map(r => {
             if (r._rowId !== rowData._rowId) return r;
             return {
@@ -764,11 +837,13 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
                 time: extracted.time || r.time,
                 reference_number: extracted.reference_number || r.reference_number,
                 payment_method: extracted.payment_method || r.payment_method,
+                // The file belongs to a project: the row is in it too.
+                ...(file ? { _receiptFile: { kind: file.kind, id: file.id }, project_id: r.project_id || file.project_id } : {}),
             };
         }));
         setReceiptVerifyRow(null);
         setReceiptData(null);
-        toast.success('Receipt data applied to row');
+        toast.success(file ? 'Receipt data applied: the file is attached when the row is saved' : 'Receipt data applied to row');
     }, []);
 
     return (
@@ -1048,37 +1123,58 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
                         <div className="p-4 space-y-4">
                             {!receiptData ? (
                                 <div>
-                                    <p className="text-gray-400 text-sm mb-3">Upload a receipt to extract data via OCR and compare with the current row.</p>
-                                    <input
-                                        ref={receiptInputRef}
-                                        type="file"
-                                        accept="image/*,.pdf"
-                                        className="hidden"
-                                        onChange={(e) => {
-                                            const file = e.target.files?.[0];
-                                            if (file) handleReceiptAnalyze(file, receiptVerifyRow);
-                                            e.target.value = '';
-                                        }}
-                                    />
-                                    <button
-                                        onClick={() => receiptInputRef.current?.click()}
-                                        disabled={receiptAnalyzing}
-                                        className="px-4 py-3 rounded-xl border-2 border-dashed border-white/20 text-gray-400 hover:border-[#DC143C] hover:text-[#DC143C] transition-all w-full text-center disabled:opacity-50"
-                                    >
-                                        {receiptAnalyzing ? (
-                                            <><i aria-hidden="true" className="fas fa-spinner fa-spin mr-2"></i>Analyzing receipt...</>
-                                        ) : (
-                                            <><i aria-hidden="true" className="fas fa-cloud-upload-alt mr-2"></i>Click to upload receipt (JPG, PNG, PDF)</>
-                                        )}
-                                    </button>
+                                    <p className="text-gray-400 text-sm mb-3">{choosingUploaded ? 'Use a file already uploaded to this row\'s project: it is read, then becomes the receipt.' : 'Upload a receipt to extract data via OCR and compare with the current row.'}</p>
+                                    {choosingUploaded ? (
+                                        <UploadedFileList
+                                            projectId={receiptVerifyRow.project_id || defaultProjectId}
+                                            pending={readUploaded.pending}
+                                            onPick={(file) => handleUploadedPick(file, receiptVerifyRow)}
+                                            onCancel={() => { setChoosingUploaded(false); backToChooseLink(); }}
+                                        />
+                                    ) : (
+                                        <>
+                                            <input
+                                                ref={receiptInputRef}
+                                                type="file"
+                                                accept="image/*,.pdf"
+                                                className="hidden"
+                                                onChange={(e) => {
+                                                    const file = e.target.files?.[0];
+                                                    if (file) handleReceiptAnalyze(file, receiptVerifyRow);
+                                                    e.target.value = '';
+                                                }}
+                                            />
+                                            <button
+                                                onClick={() => receiptInputRef.current?.click()}
+                                                disabled={receiptAnalyzing}
+                                                className="px-4 py-3 rounded-xl border-2 border-dashed border-white/20 text-gray-400 hover:border-[#DC143C] hover:text-[#DC143C] transition-all w-full text-center disabled:opacity-50"
+                                            >
+                                                {receiptAnalyzing ? (
+                                                    <><i aria-hidden="true" className="fas fa-spinner fa-spin mr-2"></i>Analyzing receipt...</>
+                                                ) : (
+                                                    <><i aria-hidden="true" className="fas fa-cloud-upload-alt mr-2"></i>Click to upload receipt (JPG, PNG, PDF)</>
+                                                )}
+                                            </button>
+                                            {!receiptAnalyzing && ((receiptVerifyRow.project_id || defaultProjectId) ? (
+                                                <button ref={chooseUploadedLink} type="button" onClick={() => setChoosingUploaded(true)} className="mt-3 text-sm text-[#DC143C] hover:text-white">
+                                                    <i aria-hidden="true" className="fas fa-folder-open mr-1.5" />Or use a file already uploaded
+                                                </button>
+                                            ) : (
+                                                <p className="mt-3 text-xs text-white/50">To use a file already uploaded, choose this row&apos;s project first: the files come from it.</p>
+                                            ))}
+                                        </>
+                                    )}
                                 </div>
                             ) : (
                                 <div className="space-y-3">
                                     <div className="p-3 bg-green-900/20 border border-green-800/30 rounded-lg">
                                         <p className="text-green-300 text-xs font-semibold mb-1">
                                             <i aria-hidden="true" className="fas fa-check-circle mr-1"></i>
-                                            OCR extracted data — review and apply
+                                            {receiptData.file && receiptVerifyRow.id ? 'OCR extracted data — check it against the expense' : 'OCR extracted data — review and apply'}
                                         </p>
+                                        {receiptData.file && receiptVerifyRow.id && (
+                                            <p className="text-green-200/80 text-xs">This expense is saved: Attach to Expense links the file, and Receipt Verification compares it with the expense.</p>
+                                        )}
                                     </div>
                                     <div className="grid grid-cols-2 gap-3 text-xs">
                                         {[
@@ -1113,9 +1209,17 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
                                 <button onClick={() => setReceiptData(null)} className="px-4 py-2 rounded-xl text-sm font-semibold bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 transition-all">
                                     <i aria-hidden="true" className="fas fa-redo mr-2"></i>Re-scan
                                 </button>
-                                <button onClick={() => handleReceiptApply(receiptVerifyRow, receiptData.extracted)} className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#8B0000] text-white hover:bg-[#DC143C] transition-all">
-                                    <i aria-hidden="true" className="fas fa-check mr-2"></i>Apply to Row
-                                </button>
+                                {receiptData.file && receiptVerifyRow.id ? (
+                                    // A saved expense: the sheet doesn't save edits to it, so the file is
+                                    // attached and checked against the expense rather than copied into the row.
+                                    <button id="receipt-result-action" onClick={() => linkNow.run(receiptVerifyRow, receiptData.file)} disabled={linkNow.pending} className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#8B0000] text-white hover:bg-[#DC143C] transition-all disabled:opacity-50">
+                                        <i aria-hidden="true" className="fas fa-paperclip mr-2"></i>{linkNow.pending ? 'Attaching...' : 'Attach to Expense'}
+                                    </button>
+                                ) : (
+                                    <button id="receipt-result-action" onClick={() => handleReceiptApply(receiptVerifyRow, receiptData.extracted, receiptData.file)} className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#8B0000] text-white hover:bg-[#DC143C] transition-all">
+                                        <i aria-hidden="true" className="fas fa-check mr-2"></i>Apply to Row
+                                    </button>
+                                )}
                             </div>
                         )}
                     </DialogPanel>
