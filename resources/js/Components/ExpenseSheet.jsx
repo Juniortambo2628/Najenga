@@ -471,6 +471,8 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
             error: 'Couldn\'t use that file',
             onSuccess: (res, file, projectId) => {
                 setChoosingUploaded(false);
+                // The list is gone: on to the result's main button.
+                requestAnimationFrame(() => document.getElementById('receipt-result-action')?.focus());
                 setReceiptData({ extracted: receiptFields(res.data.extracted), raw: res.data.text, file: { kind: file.kind, id: file.id, project_id: projectId } });
             },
         },
@@ -495,7 +497,7 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
         async (links) => {
             const results = await Promise.allSettled(links.map(l => axios.post(route('expenses.receipt.uploaded', l.id), { kind: l.file.kind, id: l.file.id })));
             const failed = results.filter(r => r.status === 'rejected').length;
-            if (failed) throw new Error(`${failed} receipt${failed === 1 ? '' : 's'} couldn't be attached: open the expense to attach it.`);
+            if (failed) throw new Error(`Couldn't set ${failed} receipt${failed === 1 ? '' : 's'}: open the expense to set it`);
         },
         { error: (err) => err.message, only: ['expenses'] },
     );
@@ -1121,7 +1123,7 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
                         <div className="p-4 space-y-4">
                             {!receiptData ? (
                                 <div>
-                                    <p className="text-gray-400 text-sm mb-3">Upload a receipt to extract data via OCR and compare with the current row.</p>
+                                    <p className="text-gray-400 text-sm mb-3">{choosingUploaded ? 'Use a file already uploaded to this row\'s project: it is read, then becomes the receipt.' : 'Upload a receipt to extract data via OCR and compare with the current row.'}</p>
                                     {choosingUploaded ? (
                                         <UploadedFileList
                                             projectId={receiptVerifyRow.project_id || defaultProjectId}
@@ -1210,11 +1212,11 @@ export default function ExpenseSheet({ expenses, projects = [], defaultProjectId
                                 {receiptData.file && receiptVerifyRow.id ? (
                                     // A saved expense: the sheet doesn't save edits to it, so the file is
                                     // attached and checked against the expense rather than copied into the row.
-                                    <button onClick={() => linkNow.run(receiptVerifyRow, receiptData.file)} disabled={linkNow.pending} className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#8B0000] text-white hover:bg-[#DC143C] transition-all disabled:opacity-50">
+                                    <button id="receipt-result-action" onClick={() => linkNow.run(receiptVerifyRow, receiptData.file)} disabled={linkNow.pending} className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#8B0000] text-white hover:bg-[#DC143C] transition-all disabled:opacity-50">
                                         <i aria-hidden="true" className="fas fa-paperclip mr-2"></i>{linkNow.pending ? 'Attaching...' : 'Attach to Expense'}
                                     </button>
                                 ) : (
-                                    <button onClick={() => handleReceiptApply(receiptVerifyRow, receiptData.extracted, receiptData.file)} className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#8B0000] text-white hover:bg-[#DC143C] transition-all">
+                                    <button id="receipt-result-action" onClick={() => handleReceiptApply(receiptVerifyRow, receiptData.extracted, receiptData.file)} className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#8B0000] text-white hover:bg-[#DC143C] transition-all">
                                         <i aria-hidden="true" className="fas fa-check mr-2"></i>Apply to Row
                                     </button>
                                 )}
