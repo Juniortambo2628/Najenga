@@ -16,6 +16,7 @@ import { editableProjects } from '@/Hooks/useVisibleActions';
 import { rootBreadcrumbs } from '@/Config/navigation';
 import { fileToPlanImage, imageSize, urlToPlanImage } from '@/Utils/planImage';
 import { UploadedFileList } from '@/Components/UploadedFilePicker';
+import { LEVELS, levelName } from '@/Utils/plan3d';
 
 /**
  * Add a plan: from a new PDF or photo of a paper plan, or from a file already
@@ -23,7 +24,7 @@ import { UploadedFileList } from '@/Components/UploadedFilePicker';
  * uploaded PDF has its first page drawn, and only that page is kept.
  */
 function AddPlanModal({ show, onClose, projects, projectId }) {
-    const [form, setForm] = useState({ project_id: '', title: '' });
+    const [form, setForm] = useState({ project_id: '', title: '', level: 0 });
     const [file, setFile] = useState(null);
     const [uploaded, setUploaded] = useState(null);
     const [choosing, setChoosing] = useState(false);
@@ -36,7 +37,8 @@ function AddPlanModal({ show, onClose, projects, projectId }) {
         async () => {
             const data = new FormData();
             data.append('project_id', chosenProject);
-            data.append('title', form.title || uploaded?.title || 'Floor plan');
+            data.append('title', form.title || uploaded?.title || levelName(form.level));
+            data.append('level', form.level);
             if (uploaded) data.append(uploaded.kind === 'photo' ? 'photo_id' : 'document_id', uploaded.id);
             if (uploaded && uploaded.mime_type !== 'application/pdf') {
                 // Used in place: only its size goes with it.
@@ -56,7 +58,7 @@ function AddPlanModal({ show, onClose, projects, projectId }) {
 
     const close = () => {
         onClose();
-        setForm({ project_id: '', title: '' });
+        setForm({ project_id: '', title: '', level: 0 });
         setFile(null);
         setUploaded(null);
         setChoosing(false);
@@ -121,6 +123,13 @@ function AddPlanModal({ show, onClose, projects, projectId }) {
                                 className="mt-1 block w-full"
                             />
                             <InputError id="plan-title-error" message={errors.title} className="mt-1" />
+                        </div>
+                        <div>
+                            <InputLabel htmlFor="plan-level" value="Floor" />
+                            <SelectInput id="plan-level" value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} aria-invalid={!!errors.level} aria-describedby={errors.level ? 'plan-level-error' : undefined} className="mt-1 block w-full">
+                                {LEVELS.map((l) => <option key={l} value={l}>{levelName(l)}</option>)}
+                            </SelectInput>
+                            <InputError id="plan-level-error" message={errors.level} className="mt-1" />
                         </div>
                         <div>
                             <InputLabel htmlFor="plan-file" value="The plan: a PDF, or a photo of a paper plan" />

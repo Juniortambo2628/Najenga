@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Reads a floor plan's rooms with Claude, replacing its rooms with what was
- * read. A room whose name matches one of the project's zones is put in it.
+ * Reads a floor plan's rooms, doors and windows with Claude, replacing them
+ * with what was read. A room whose name matches one of the project's zones is put in it.
  */
 class ReadFloorPlan implements ShouldQueue
 {
@@ -37,7 +37,8 @@ class ReadFloorPlan implements ShouldQueue
             if (! $file) {
                 throw new \RuntimeException('The plan has no image to read.');
             }
-            $rooms = $reader->read(file_get_contents($file[0]), $file[1]);
+            $read = $reader->readPlan(file_get_contents($file[0]), $file[1]);
+            $rooms = $read['rooms'];
         } catch (Throwable $e) {
             $plan->update(['read_status' => 'failed', 'read_error' => $e->getMessage()]);
 
@@ -55,6 +56,7 @@ class ReadFloorPlan implements ShouldQueue
                 'area_m2' => $room['area_m2'],
                 'outline' => $room['outline'],
             ], $rooms),
+            'openings' => array_map(fn (array $o) => ['key' => (string) Str::ulid(), ...$o], $read['openings'] ?? []),
             'read_status' => 'read',
             'read_error' => null,
             'read_at' => now(),

@@ -18,12 +18,14 @@ class FloorPlan extends Model implements HasMedia
 {
     use HasFactory, InteractsWithMedia;
 
-    protected $fillable = ['project_id', 'document_id', 'photo_id', 'user_id', 'title', 'width', 'height', 'rooms', 'read_status', 'read_error', 'read_at', 'position'];
+    protected $fillable = ['project_id', 'document_id', 'photo_id', 'user_id', 'title', 'level', 'width', 'height', 'rooms', 'openings', 'read_status', 'read_error', 'read_at', 'position'];
 
     protected function casts(): array
     {
         return [
             'rooms' => 'array',
+            'openings' => 'array',
+            'level' => 'integer',
             'read_at' => 'datetime',
             'width' => 'integer',
             'height' => 'integer',
@@ -130,5 +132,11 @@ class FloorPlan extends Model implements HasMedia
     public function roomList(): array
     {
         return array_values($this->rooms ?? []);
+    }
+
+    /** Its doors and windows: each {key, kind: door|window, at: [x, y], width_m}. */
+    public function openingList(): array
+    {
+        return array_values($this->openings ?? []);
     }
 }
