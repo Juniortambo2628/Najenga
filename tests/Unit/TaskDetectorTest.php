@@ -85,6 +85,61 @@ class TaskDetectorTest extends TestCase
         $this->assertStringContainsString('X68FYC', $found[0]['notes']);
     }
 
+    public function test_a_ticket_as_the_servers_pdf_reader_gives_it(): void
+    {
+        // The Jambojet itinerary as production's PDF reader returned it
+        // (receipt 39): spaces squeezed out, each value on a line of its own.
+        $ticket = <<<'TXT'
+        Purchase confirmation
+        Thank you for travelling with Jambojet
+        Your trip to Kisumu is confirmed!
+        Booking Reference / PNRX68FYC
+        11/28/26, 8:22 PM       Jambojet.com - Itinerary
+
+        Summary
+        Outbound:NBO - KIS
+        2 x Fare
+        2 x 23kg Baggage
+        Return:KIS - NBO
+        2 x Fare
+        Wednesday02,December2026
+        1D
+        1h
+        -
+        Smart
+        Flight :JM8654
+        Nairobi (JKIA)toKisumu
+        NBO
+        14:00
+        Non-stop
+        15:00
+        KIS
+        Friday04,December2026
+        -
+        1h
+        1D
+        Smart
+        Flight :JM8679
+        KisumutoNairobi (JKIA)
+        KIS
+        19:35
+        Non-stop
+        20:35
+        NBO
+        KES24,800
+        KES12,400
+        KES29,800
+        TXT;
+
+        $found = $this->detector->detect($ticket, ['kind' => 'flight'], CarbonImmutable::parse('2026-12-01'));
+
+        $this->assertSame([
+            ['Flight JM 8654 NBO → KIS', '2026-12-02', '14:00'],
+            ['Flight JM 8679 KIS → NBO', '2026-12-04', '19:35'],
+        ], array_map(fn ($f) => [$f['title'], $f['due_on'], $f['due_time']], $found));
+        $this->assertStringContainsString('Booking reference X68FYC', $found[0]['notes']);
+    }
+
     public function test_a_flight_written_with_pm_and_no_year(): void
     {
         $found = $this->detector->detect("Jambojet booking ref ABC123\nJM 8701 NBO to KIS on 31st July at 6pm", ['kind' => 'flight'], $this->today);

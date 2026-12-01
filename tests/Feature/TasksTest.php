@@ -386,7 +386,7 @@ class TasksTest extends TestCase
         $this->artisan('tasks:scan-documents', ['--dry' => true])->expectsOutputToContain('Flights to Kisumu')->assertSuccessful();
         $this->assertSame(0, TaskSuggestion::count());
 
-        $this->artisan('tasks:scan-documents')->assertSuccessful();
+        $this->artisan('tasks:scan-documents')->expectsOutputToContain('1 to-do waiting in Suggested')->assertSuccessful();
         $this->artisan('tasks:scan-documents')->assertSuccessful();
         $suggestion = TaskSuggestion::sole();
         $this->assertSame('Flight JM 8650 NBO → KIS', $suggestion->title);

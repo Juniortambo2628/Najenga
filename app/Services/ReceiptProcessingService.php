@@ -266,26 +266,28 @@ class ReceiptProcessingService
      * day) goes to the to-do list's suggestions, however it was uploaded: on
      * the expense, in its dialog or sheet, or from Receipt Verification. A
      * suggestion already made isn't made twice, and reading for to-dos never
-     * stops the receipt being saved.
+     * stops the receipt being saved. Returns how many are waiting from it.
      */
-    public function suggestTasks(Expense $expense, string $text, string $label = ''): void
+    public function suggestTasks(Expense $expense, string $text, string $label = ''): int
     {
         $user = \Illuminate\Support\Facades\Auth::user() ?? $expense->user;
         if (trim($text) === '' || ! $user) {
-            return;
+            return 0;
         }
 
         try {
-            app(\App\Services\Tasks\TaskSuggester::class)->suggest(
+            return app(\App\Services\Tasks\TaskSuggester::class)->suggest(
                 $text,
                 app(\App\Services\Receipts\ReceiptReader::class)->read($text),
                 $user,
                 $expense->project_id,
                 $expense,
                 $label !== '' ? $label : $expense->title,
-            );
+            )->count();
         } catch (\Throwable $e) {
             Log::warning('Reading a receipt for to-dos failed: ' . $e->getMessage(), ['expense' => $expense->id]);
+
+            return 0;
         }
     }
 }

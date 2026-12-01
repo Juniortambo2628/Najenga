@@ -48,7 +48,8 @@ class ScanDocumentsForTasks extends Command
             if (trim($text) === '' && ($media = $expense->receiptMedia()) && is_file($media->getPath())) {
                 $text = (string) ($ocr->extractText($media->getPath())['text'] ?? '');
             }
-            $receipts->suggestTasks($expense, $text, (string) $receipt->original_name);
+            $waiting = $receipts->suggestTasks($expense, $text, (string) $receipt->original_name);
+            $this->line('         ' . ($waiting ? "{$waiting} to-do" . ($waiting === 1 ? '' : 's') . ' waiting in Suggested' : 'no to-dos found'));
         }
 
         $this->info(sprintf('%s %d document%s and %d receipt%s.', $dry ? 'Would read' : 'Read', $documents->count(), $documents->count() === 1 ? '' : 's', $read->count(), $read->count() === 1 ? '' : 's'));
