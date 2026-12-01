@@ -58,4 +58,16 @@ describe('UploadedFileList', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
         expect(await screen.findByRole('radio', { name: /Kitchen wall/ })).toBeInTheDocument();
     });
+
+    it('with multiple, ticks several files and hands them all back', async () => {
+        const onPick = vi.fn();
+        render(<UploadedFileList projectId={5} multiple onPick={onPick} onCancel={() => {}} />);
+        const photo = await screen.findByRole('checkbox', { name: /Kitchen wall/ });
+        const plan = screen.getByRole('checkbox', { name: /Ground floor plan/ });
+        expect(screen.getByRole('button', { name: 'Use This File' })).toBeDisabled();
+        fireEvent.click(photo);
+        fireEvent.click(plan);
+        fireEvent.click(screen.getByRole('button', { name: 'Use These 2 Files' }));
+        expect(onPick).toHaveBeenCalledWith([expect.objectContaining({ id: 4 }), expect.objectContaining({ id: 9 })]);
+    });
 });

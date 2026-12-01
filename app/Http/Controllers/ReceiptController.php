@@ -125,6 +125,42 @@ class ReceiptController extends Controller
     }
 
     /**
+     * Receipt Verification's bulk read for photos and documents already in
+     * the project: read in place, in the same shape as analyzeBulk, each
+     * result carrying the file (media) instead of a temp_path.
+     */
+    public function analyzeUploadedBulk(Request $request, \App\Services\UploadedFiles $files)
+    {
+        $data = $request->validate([
+            'project_id' => 'required|integer|exists:projects,id,deleted_at,NULL',
+            'files' => 'required|array|min:1|max:20',
+            'files.*.kind' => 'required|in:photo,document',
+            'files.*.id' => 'required|integer',
+        ]);
+        $projectId = (int) $data['project_id'];
+        $this->authorize('view', \App\Models\Project::findOrFail($projectId));
+
+        $results = [];
+        foreach ($data['files'] as $index => $file) {
+            $media = $files->media($request->user(), $file['kind'], (int) $file['id'], $projectId);
+            $name = $media?->file_name;
+            if (! $media || ! \App\Services\UploadedFiles::isImageOrPdf($media->mime_type)) {
+                $results[] = ['index' => $index, 'filename' => $name, 'success' => false, 'message' => 'Choose a photo or a PDF or image document of this project.'];
+                continue;
+            }
+            try {
+                $result = $this->readFrom($media->getPath(), null, ['kind' => $file['kind'], 'id' => (int) $file['id']], $name, $projectId);
+                $results[] = ['index' => $index, 'filename' => $name] + $result;
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error("Reading project file #{$index} failed: " . $e->getMessage());
+                $results[] = ['index' => $index, 'filename' => $name, 'success' => false, 'message' => 'OCR Failed: ' . $e->getMessage()];
+            }
+        }
+
+        return response()->json(['success' => true, 'results' => $results]);
+    }
+
+    /**
      * Read one uploaded file: what it is (payments, a flight ticket, a
      * receipt, or an invoice / quotation to file as a document), and an
      * expense for each payment in it. Each expense gets its own copy of
@@ -134,7 +170,20 @@ class ReceiptController extends Controller
      */
     private function readUpload(string $path, ?string $name = null, ?int $projectId = null): array
     {
-        $ocr = $this->ocr->extractText(Storage::disk('local')->path($path));
+        return $this->readFrom(Storage::disk('local')->path($path), $path, null, $name, $projectId);
+    }
+
+    /**
+     * Read a file: a new upload (its temp_path, copied for each payment in it)
+     * or a photo or document already in the project ($media: kind and id, used
+     * in place by every payment in it, with no copy).
+     *
+     * @param  array{kind: string, id: int}|null  $media
+     * @return array<string, mixed>
+     */
+    private function readFrom(string $absolutePath, ?string $path, ?array $media, ?string $name = null, ?int $projectId = null): array
+    {
+        $ocr = $this->ocr->extractText($absolutePath);
         if (!($ocr['success'] ?? false)) {
             return ['success' => false, 'message' => $ocr['message'] ?? 'OCR Failed', 'temp_path' => $path];
         }
@@ -144,10 +193,11 @@ class ReceiptController extends Controller
 
         $expenses = [];
         foreach ($reading['expenses'] as $i => $expense) {
-            $tempPath = $i === 0 ? $path : $this->copyUpload($path, $i);
+            $tempPath = $media ? null : ($i === 0 ? $path : $this->copyUpload($path, $i));
+            $mediaRef = $media ? $media + ['part' => $i] : null;
             // What the reader found, kept on the server: what the receipt says
             // stays apart from whatever is typed into the form before saving.
-            Cache::put(self::readingKey($tempPath), [
+            Cache::put(self::readingKey($tempPath ?? self::mediaSource($mediaRef)), [
                 'amount'           => $expense['amount'],
                 'reference_number' => $expense['reference_number'],
                 'date'             => $expense['date'],
@@ -171,6 +221,7 @@ class ReceiptController extends Controller
                 'source'           => $expense['source'],
                 'needs_check'      => $expense['needs_check'],
                 'temp_path'        => $tempPath,
+                'media'            => $mediaRef,
             ];
         }
 
@@ -192,7 +243,7 @@ class ReceiptController extends Controller
             'kind'       => $reading['kind'],
             'summary'    => $reading['summary'],
             'expenses'   => $expenses,
-            'document'   => $reading['document'] ? $reading['document'] + ['temp_path' => $path] : null,
+            'document'   => $reading['document'] ? $reading['document'] + ['temp_path' => $path, 'media' => $media] : null,
             'text'       => $text,
             'confidence' => $ocr['confidence'] ?? null,
             'source'     => $ocr['source'] ?? 'unknown',
@@ -208,6 +259,7 @@ class ReceiptController extends Controller
                 'purpose'          => $first['purpose'],
             ] : $this->parser->parse($text),
             'temp_path'  => $path,
+            'media'      => $media,
             'suggestions' => $suggestions->map(fn ($s) => collect($s->toArray())->only(['id', 'kind', 'title', 'notes', 'due_on', 'due_time', 'as_event', 'location', 'project_id']))->values(),
         ];
     }
@@ -340,16 +392,8 @@ class ReceiptController extends Controller
                             'reference_number', 'purpose', 'category',
                         ])->all());
                     }
-                    $tempPath = $expenseData['temp_path'];
-                    $this->receipts->attachReceiptMedia(
-                        $matchedExpense,
-                        $tempPath,
-                        $expenseData['reference_number'] ?? null,
-                        $expenseData['recipient'] ?? null,
-                        $expenseData['ocr_source'] ?? 'local-tesseract',
-                        $this->receipts->readReceipt($tempPath),
-                    );
-                    $this->saveReceiptExpenseData($matchedExpense, $expenseData, ! empty($expenseData['update_matched']), $tempPath);
+                    $source = $this->attachSource($matchedExpense, $expenseData, $expenseData['reference_number'] ?? null, $expenseData['recipient'] ?? null, $expenseData['ocr_source'] ?? 'local-tesseract');
+                    $this->saveReceiptExpenseData($matchedExpense, $expenseData, ! empty($expenseData['update_matched']), $source);
                     $saved[] = ['index' => $index, 'expense' => $matchedExpense->fresh(), 'matched' => true];
                     continue;
                 }
@@ -371,18 +415,8 @@ class ReceiptController extends Controller
                     ]);
                 });
 
-                $tempPath = $expenseData['temp_path'];
-                $ocr = $this->receipts->readReceipt($tempPath);
-
-                $this->receipts->attachReceiptMedia(
-                    $expense,
-                    $tempPath,
-                    $expenseData['reference_number'] ?? null,
-                    $expenseData['recipient'] ?? null,
-                    $expenseData['ocr_source'] ?? 'local-tesseract',
-                    $ocr,
-                );
-                $this->saveReceiptExpenseData($expense, $expenseData, true, $tempPath);
+                $source = $this->attachSource($expense, $expenseData, $expenseData['reference_number'] ?? null, $expenseData['recipient'] ?? null, $expenseData['ocr_source'] ?? 'local-tesseract');
+                $this->saveReceiptExpenseData($expense, $expenseData, true, $source);
 
                 $saved[] = ['index' => $index, 'expense' => $expense->fresh(), 'matched' => false];
             } catch (\Exception $e) {
@@ -414,19 +448,12 @@ class ReceiptController extends Controller
                 $matchedExpense->update($this->expenseDetailsFromRequest($request));
             }
 
-            $this->receipts->attachReceiptMedia(
-                $matchedExpense,
-                $request->temp_path,
-                $request->reference_number,
-                $request->recipient,
-                $request->input('ocr_source', 'local-tesseract'),
-                $this->receipts->readReceipt($request->temp_path),
-            );
+            $source = $this->attachSource($matchedExpense, $request->only(['temp_path', 'media']), $request->reference_number, $request->recipient, $request->input('ocr_source', 'local-tesseract'));
             $this->saveReceiptExpenseData(
                 $matchedExpense,
                 $this->expenseDetailsFromRequest($request),
                 $request->boolean('update_matched'),
-                $request->temp_path,
+                $source,
             );
 
             ActivityLogger::log('receipt.attached', sprintf('Attached a receipt to expense (#%d)', $matchedExpense->id), $matchedExpense);
@@ -652,15 +679,8 @@ class ReceiptController extends Controller
             'project_id'       => $request->project_id,
         ]);
 
-        $this->receipts->attachReceiptMedia(
-            $expense,
-            $request->temp_path,
-            $request->reference_number,
-            $request->recipient,
-            $request->input('ocr_source', 'local-tesseract'),
-            $this->receipts->readReceipt($request->temp_path),
-        );
-        $this->saveReceiptExpenseData($expense, $this->expenseDetailsFromRequest($request), true, $request->temp_path);
+        $source = $this->attachSource($expense, $request->only(['temp_path', 'media']), $request->reference_number, $request->recipient, $request->input('ocr_source', 'local-tesseract'));
+        $this->saveReceiptExpenseData($expense, $this->expenseDetailsFromRequest($request), true, $source);
 
         return $expense;
     }
@@ -705,14 +725,14 @@ class ReceiptController extends Controller
      * ocr_data._reading and the extracted columns, so the receipt can be
      * checked against its expense; then it verifies itself if they agree.
      */
-    private function saveReceiptExpenseData(Expense $expense, array $data, bool $syncOnVerify, ?string $tempPath = null): void
+    private function saveReceiptExpenseData(Expense $expense, array $data, bool $syncOnVerify, ?string $source = null): void
     {
         $receipt = $expense->receipt()->first();
         if (! $receipt) {
             return;
         }
 
-        $reading = $tempPath ? Cache::pull(self::readingKey($tempPath)) : null;
+        $reading = $source ? Cache::pull(self::readingKey($source)) : null;
         $ocrData = is_array($receipt->ocr_data) ? $receipt->ocr_data : [];
         $saved = [
             'merchant' => $data['title'] ?? null,
@@ -753,6 +773,37 @@ class ReceiptController extends Controller
         $value = (float) $confidence;
 
         return $value > 1 ? $value / 100 : $value;
+    }
+
+    /** The key a project file's reading is kept under: one per payment in it. */
+    private static function mediaSource(array $media): string
+    {
+        return 'media:' . $media['kind'] . ':' . (int) $media['id'] . ':' . (int) ($media['part'] ?? 0);
+    }
+
+    /**
+     * Attach what a receipt was read from: a new upload (temp_path) is moved
+     * into the expense; a photo or document already in the project (media)
+     * becomes its receipt in place, with no copy. Returns the key its reading
+     * is kept under.
+     */
+    private function attachSource(Expense $expense, array $data, ?string $referenceNumber, ?string $recipient, string $ocrSource): string
+    {
+        if (! empty($data['media'])) {
+            $media = app(\App\Services\UploadedFiles::class)->media(Auth::user(), $data['media']['kind'], (int) $data['media']['id'], $expense->project_id);
+            if (! $media || ! \App\Services\UploadedFiles::isImageOrPdf($media->mime_type)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['project_id' => 'That file is in another project: keep the project it was chosen from.']);
+            }
+            $expense->clearMediaCollection('receipt');
+            $expense->update(['receipt_media_id' => $media->id]);
+            $this->receipts->recordReceipt($expense->fresh(), $this->receipts->readReceipt($media->getPathRelativeToRoot(), $media->disk), $media->file_name);
+
+            return self::mediaSource($data['media']);
+        }
+
+        $this->receipts->attachReceiptMedia($expense, $data['temp_path'], $referenceNumber, $recipient, $ocrSource, $this->receipts->readReceipt($data['temp_path']));
+
+        return $data['temp_path'];
     }
 
     private static function readingKey(string $tempPath): string

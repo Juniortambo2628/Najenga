@@ -35,8 +35,14 @@ class StoreReceiptRequest extends FormRequest
             'reference_number' => 'nullable|string|max:100',
             'purpose'          => 'nullable|string',
             'category'         => 'nullable|string|max:50',
-            'project_id'       => 'nullable|exists:projects,id,deleted_at,NULL',
-            'temp_path'        => ['required', 'string', 'regex:' . self::TEMP_PATH],
+            'project_id'       => 'nullable|required_with:media|exists:projects,id,deleted_at,NULL',
+            // What the receipt was read from: a new upload, or a photo or
+            // document already in the project (used in place, no copy).
+            'temp_path'        => ['required_without:media', 'nullable', 'string', 'regex:' . self::TEMP_PATH],
+            'media'            => 'nullable|array',
+            'media.kind'       => 'required_with:media|in:photo,document',
+            'media.id'         => 'required_with:media|integer',
+            'media.part'       => 'nullable|integer|min:0|max:50',
         ];
     }
 }
