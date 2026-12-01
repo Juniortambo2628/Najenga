@@ -28,8 +28,10 @@ import useAction, { visit } from '@/Hooks/useAction';
 import useActiveProjectId from '@/Hooks/useActiveProjectId';
 import useVisibleActions from '@/Hooks/useVisibleActions';
 
-// Configure PDF worker (served locally, no CDN round-trip)
-pdfjs.GlobalWorkerOptions.workerSrc = '/js/pdf.worker.min.mjs';
+// Configure PDF worker (served locally, no CDN round-trip). Named .js, not
+// .mjs: the server sends .mjs as application/octet-stream, which a browser
+// won't run as a module script. react-pdf's own pdf.js version (5.4).
+pdfjs.GlobalWorkerOptions.workerSrc = '/js/pdf.worker.min.js';
 if (pdfjs.setVerbosityLevel) pdfjs.setVerbosityLevel(pdfjs.VerbosityLevel?.ERRORS ?? 1);
 
 /**
