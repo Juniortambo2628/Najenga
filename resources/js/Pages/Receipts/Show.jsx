@@ -209,15 +209,23 @@ export default function Show({ receipt, fileUrl, checks = null, review = null })
                 <FilePreview url={fileUrl} mime={receipt.mime_type} name={name} empty={{ icon: 'fa-file-image', title: 'No file', message: "This receipt's file is no longer on its expense." }} />
             </DetailPage>
 
-            <Modal show={rejecting} onClose={() => setRejecting(false)} maxWidth="md">
-                <form
-                    className="p-8"
-                    onSubmit={(e) => { e.preventDefault(); setReasonError(null); reject.run(); }}
-                >
-                    <h2 className="text-xl font-bold text-white mb-2">Reject this receipt</h2>
-                    <p className="text-sm text-gray-400 mb-6">
-                        {expense?.user_id ? 'Whoever uploaded it is told why, so they can send a clearer copy or fix the expense.' : 'Say why, so it can be put right.'}
-                    </p>
+            <Modal
+                sheet
+                show={rejecting}
+                onClose={() => setRejecting(false)}
+                maxWidth="md"
+                title="Reject this receipt"
+                subtitle={expense?.user_id ? 'Whoever uploaded it is told why, so they can send a clearer copy or fix the expense.' : 'Say why, so it can be put right.'}
+                footer={(
+                    <>
+                        <Button variant="secondary" type="button" onClick={() => setRejecting(false)}>Cancel</Button>
+                        <Button variant="danger" type="submit" form="receipt-reject-form" disabled={reject.pending || !reason.trim()}>
+                            {reject.pending ? 'Rejecting…' : inQueue ? 'Reject & next' : 'Reject'}
+                        </Button>
+                    </>
+                )}
+            >
+                <form id="receipt-reject-form" onSubmit={(e) => { e.preventDefault(); setReasonError(null); reject.run(); }}>
                     <InputLabel htmlFor="receipt-rejection-reason" value="Why is it rejected?" />
                     <TextArea
                         id="receipt-rejection-reason"
@@ -231,12 +239,6 @@ export default function Show({ receipt, fileUrl, checks = null, review = null })
                         className="mt-1 block w-full"
                     />
                     <InputError id="receipt-rejection-reason-error" message={reasonError} className="mt-1" />
-                    <div className="flex justify-end gap-3 pt-5 mt-5 border-t border-white/10">
-                        <Button variant="secondary" type="button" onClick={() => setRejecting(false)}>Cancel</Button>
-                        <Button variant="danger" type="submit" disabled={reject.pending || !reason.trim()}>
-                            {reject.pending ? 'Rejecting…' : inQueue ? 'Reject & next' : 'Reject'}
-                        </Button>
-                    </div>
                 </form>
             </Modal>
         </AuthenticatedLayout>

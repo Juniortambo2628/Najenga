@@ -355,74 +355,79 @@ export default function TasksIndex({ tasks = [], projects = [], members = {}, zo
             </DashboardPage>
 
             {/* Add or change a to-do */}
-            <Modal show={editing !== null} onClose={closeForm} maxWidth="md">
-                <div className="p-8">
-                    <h2 className="text-xl font-bold text-white mb-6">{editing === 'new' ? 'Add a to-do' : 'Edit to-do'}</h2>
-                    <form onSubmit={submit} className="space-y-5">
+            <Modal
+                sheet
+                show={editing !== null}
+                onClose={closeForm}
+                maxWidth="md"
+                title={editing === 'new' ? 'Add a to-do' : 'Edit to-do'}
+                footer={(
+                    <>
+                        <Button variant="secondary" onClick={closeForm} type="button">Cancel</Button>
+                        <Button type="submit" form="task-form" disabled={form.processing}>
+                            {form.processing ? 'Saving...' : editing === 'new' ? 'Add To-do' : 'Save To-do'}
+                        </Button>
+                    </>
+                )}
+            >
+                <form id="task-form" onSubmit={submit} className="space-y-5">
+                    <div>
+                        <InputLabel htmlFor="task-title" value="What needs doing?" />
+                        <TextInput id="task-title" autoFocus value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} aria-invalid={!!form.errors.title} aria-describedby={form.errors.title ? 'task-title-error' : undefined} placeholder="Order 50 bags of cement" className="mt-1 block w-full" />
+                        <InputError id="task-title-error" message={form.errors.title} className="mt-1" />
+                    </div>
+                    {editing === 'new' && (
                         <div>
-                            <InputLabel htmlFor="task-title" value="What needs doing?" />
-                            <TextInput id="task-title" autoFocus value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} aria-invalid={!!form.errors.title} aria-describedby={form.errors.title ? 'task-title-error' : undefined} placeholder="Order 50 bags of cement" className="mt-1 block w-full" />
-                            <InputError id="task-title-error" message={form.errors.title} className="mt-1" />
-                        </div>
-                        {editing === 'new' && (
-                            <div>
-                                <InputLabel htmlFor="task-project" value="Project" />
-                                <SelectInput id="task-project" value={form.data.project_id} onChange={(e) => form.setData({ ...form.data, project_id: e.target.value, assignee_id: '', zone_id: '' })} aria-invalid={!!form.errors.project_id} aria-describedby={form.errors.project_id ? 'task-project-error' : undefined} className="mt-1 block w-full">
-                                    <option value="">Choose a project</option>
-                                    {writable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </SelectInput>
-                                <InputError id="task-project-error" message={form.errors.project_id} className="mt-1" />
-                            </div>
-                        )}
-                        <div>
-                            <InputLabel htmlFor="task-assignee" value="Who does it?" />
-                            <SelectInput id="task-assignee" value={form.data.assignee_id} onChange={(e) => form.setData('assignee_id', e.target.value)} aria-invalid={!!form.errors.assignee_id} aria-describedby={form.errors.assignee_id ? 'task-assignee-error' : undefined} className="mt-1 block w-full">
-                                <option value="">Nobody yet</option>
-                                {assignees.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                            <InputLabel htmlFor="task-project" value="Project" />
+                            <SelectInput id="task-project" value={form.data.project_id} onChange={(e) => form.setData({ ...form.data, project_id: e.target.value, assignee_id: '', zone_id: '' })} aria-invalid={!!form.errors.project_id} aria-describedby={form.errors.project_id ? 'task-project-error' : undefined} className="mt-1 block w-full">
+                                <option value="">Choose a project</option>
+                                {writable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                             </SelectInput>
-                            <InputError id="task-assignee-error" message={form.errors.assignee_id} className="mt-1" />
+                            <InputError id="task-project-error" message={form.errors.project_id} className="mt-1" />
                         </div>
-                        <ZoneSelect
-                            id="task-zone"
-                            zones={zones}
-                            projectId={form.data.project_id}
-                            value={form.data.zone_id}
-                            onChange={(value) => form.setData('zone_id', value)}
-                            error={form.errors.zone_id}
-                        />
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <InputLabel htmlFor="task-due-on" value="Due" />
-                                <TextInput id="task-due-on" type="date" value={form.data.due_on} onChange={(e) => form.setData('due_on', e.target.value)} aria-invalid={!!form.errors.due_on} aria-describedby={form.errors.due_on ? 'task-due-on-error' : undefined} className="mt-1 block w-full" />
-                                <InputError id="task-due-on-error" message={form.errors.due_on} className="mt-1" />
-                            </div>
-                            <div>
-                                <InputLabel htmlFor="task-due-time" value="At (optional)" />
-                                <TextInput id="task-due-time" type="time" value={form.data.due_time} onChange={(e) => form.setData('due_time', e.target.value)} aria-invalid={!!form.errors.due_time} aria-describedby={form.errors.due_time ? 'task-due-time-error' : undefined} className="mt-1 block w-full" />
-                                <InputError id="task-due-time-error" message={form.errors.due_time} className="mt-1" />
-                            </div>
+                    )}
+                    <div>
+                        <InputLabel htmlFor="task-assignee" value="Who does it?" />
+                        <SelectInput id="task-assignee" value={form.data.assignee_id} onChange={(e) => form.setData('assignee_id', e.target.value)} aria-invalid={!!form.errors.assignee_id} aria-describedby={form.errors.assignee_id ? 'task-assignee-error' : undefined} className="mt-1 block w-full">
+                            <option value="">Nobody yet</option>
+                            {assignees.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                        </SelectInput>
+                        <InputError id="task-assignee-error" message={form.errors.assignee_id} className="mt-1" />
+                    </div>
+                    <ZoneSelect
+                        id="task-zone"
+                        zones={zones}
+                        projectId={form.data.project_id}
+                        value={form.data.zone_id}
+                        onChange={(value) => form.setData('zone_id', value)}
+                        error={form.errors.zone_id}
+                    />
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <InputLabel htmlFor="task-due-on" value="Due" />
+                            <TextInput id="task-due-on" type="date" value={form.data.due_on} onChange={(e) => form.setData('due_on', e.target.value)} aria-invalid={!!form.errors.due_on} aria-describedby={form.errors.due_on ? 'task-due-on-error' : undefined} className="mt-1 block w-full" />
+                            <InputError id="task-due-on-error" message={form.errors.due_on} className="mt-1" />
                         </div>
                         <div>
-                            <InputLabel htmlFor="task-priority" value="Priority" />
-                            <SelectInput id="task-priority" value={form.data.priority} onChange={(e) => form.setData('priority', e.target.value)} className="mt-1 block w-full">
-                                <option value="low">Low</option>
-                                <option value="normal">Normal</option>
-                                <option value="high">High</option>
-                            </SelectInput>
+                            <InputLabel htmlFor="task-due-time" value="At (optional)" />
+                            <TextInput id="task-due-time" type="time" value={form.data.due_time} onChange={(e) => form.setData('due_time', e.target.value)} aria-invalid={!!form.errors.due_time} aria-describedby={form.errors.due_time ? 'task-due-time-error' : undefined} className="mt-1 block w-full" />
+                            <InputError id="task-due-time-error" message={form.errors.due_time} className="mt-1" />
                         </div>
-                        <div>
-                            <InputLabel htmlFor="task-notes" value="Notes" />
-                            <TextArea id="task-notes" rows={3} value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} aria-invalid={!!form.errors.notes} aria-describedby={form.errors.notes ? 'task-notes-error' : undefined} placeholder="Anything that helps whoever does it" className="mt-1 block w-full" />
-                            <InputError id="task-notes-error" message={form.errors.notes} className="mt-1" />
-                        </div>
-                        <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
-                            <Button variant="secondary" onClick={closeForm} type="button">Cancel</Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? 'Saving...' : editing === 'new' ? 'Add To-do' : 'Save To-do'}
-                            </Button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                    <div>
+                        <InputLabel htmlFor="task-priority" value="Priority" />
+                        <SelectInput id="task-priority" value={form.data.priority} onChange={(e) => form.setData('priority', e.target.value)} className="mt-1 block w-full">
+                            <option value="low">Low</option>
+                            <option value="normal">Normal</option>
+                            <option value="high">High</option>
+                        </SelectInput>
+                    </div>
+                    <div>
+                        <InputLabel htmlFor="task-notes" value="Notes" />
+                        <TextArea id="task-notes" rows={3} value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} aria-invalid={!!form.errors.notes} aria-describedby={form.errors.notes ? 'task-notes-error' : undefined} placeholder="Anything that helps whoever does it" className="mt-1 block w-full" />
+                        <InputError id="task-notes-error" message={form.errors.notes} className="mt-1" />
+                    </div>
+                </form>
             </Modal>
 
             {/* One to-do: its notes and the discussion */}

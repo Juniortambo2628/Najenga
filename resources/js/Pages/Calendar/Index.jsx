@@ -345,98 +345,103 @@ export default function CalendarIndex({ month, today, range, events = [], tasks 
             </Modal>
 
             {/* Schedule or change a meeting */}
-            <Modal show={editing !== null} onClose={closeForm} maxWidth="lg">
-                <div className="p-8">
-                    <h2 className="text-xl font-bold text-white mb-6">{editing === 'new' ? 'New meeting' : 'Change meeting'}</h2>
-                    <form onSubmit={submit} className="space-y-5">
+            <Modal
+                sheet
+                show={editing !== null}
+                onClose={closeForm}
+                maxWidth="lg"
+                title={editing === 'new' ? 'New meeting' : 'Change meeting'}
+                footer={(
+                    <>
+                        <Button variant="secondary" onClick={closeForm} type="button">Cancel</Button>
+                        <Button type="submit" form="event-form" disabled={form.processing}>
+                            {form.processing ? 'Saving...' : editing === 'new' ? 'Schedule' : 'Save Changes'}
+                        </Button>
+                    </>
+                )}
+            >
+                <form id="event-form" onSubmit={submit} className="space-y-5">
+                    <div>
+                        <InputLabel htmlFor="event-title" value="What is it?" />
+                        <TextInput id="event-title" autoFocus value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} aria-invalid={!!form.errors.title} aria-describedby={form.errors.title ? 'event-title-error' : undefined} placeholder="Meeting with the team" className="mt-1 block w-full" />
+                        <InputError id="event-title-error" message={form.errors.title} className="mt-1" />
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <InputLabel htmlFor="event-title" value="What is it?" />
-                            <TextInput id="event-title" autoFocus value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} aria-invalid={!!form.errors.title} aria-describedby={form.errors.title ? 'event-title-error' : undefined} placeholder="Meeting with the team" className="mt-1 block w-full" />
-                            <InputError id="event-title-error" message={form.errors.title} className="mt-1" />
-                        </div>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div>
-                                <InputLabel htmlFor="event-kind" value="Kind" />
-                                <SelectInput id="event-kind" value={form.data.kind} onChange={(e) => form.setData('kind', e.target.value)} className="mt-1 block w-full">
-                                    {(kinds.length ? kinds : Object.keys(KIND_LABELS)).map((k) => <option key={k} value={k}>{KIND_LABELS[k] || k}</option>)}
-                                </SelectInput>
-                            </div>
-                            {editing === 'new' && (
-                                <div>
-                                    <InputLabel htmlFor="event-project" value="Project" />
-                                    <SelectInput id="event-project" value={form.data.project_id} onChange={(e) => form.setData({ ...form.data, project_id: e.target.value, attendee_ids: [] })} aria-invalid={!!form.errors.project_id} aria-describedby={form.errors.project_id ? 'event-project-error' : undefined} className="mt-1 block w-full">
-                                        <option value="">Choose a project</option>
-                                        {writable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                    </SelectInput>
-                                    <InputError id="event-project-error" message={form.errors.project_id} className="mt-1" />
-                                </div>
-                            )}
-                        </div>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                            <div>
-                                <InputLabel htmlFor="event-date" value="Day" />
-                                <TextInput id="event-date" type="date" value={form.data.starts_on} onChange={(e) => form.setData('starts_on', e.target.value)} aria-invalid={!!form.errors.starts_on} aria-describedby={form.errors.starts_on ? 'event-date-error' : undefined} className="mt-1 block w-full" />
-                                <InputError id="event-date-error" message={form.errors.starts_on} className="mt-1" />
-                            </div>
-                            {!form.data.all_day && (
-                                <>
-                                    <div>
-                                        <InputLabel htmlFor="event-start" value="From" />
-                                        <TextInput id="event-start" type="time" value={form.data.starts_time} onChange={(e) => form.setData('starts_time', e.target.value)} aria-invalid={!!form.errors.starts_time} aria-describedby={form.errors.starts_time ? 'event-start-error' : undefined} className="mt-1 block w-full" />
-                                        <InputError id="event-start-error" message={form.errors.starts_time} className="mt-1" />
-                                    </div>
-                                    <div>
-                                        <InputLabel htmlFor="event-end" value="To" />
-                                        <TextInput id="event-end" type="time" value={form.data.ends_time} onChange={(e) => form.setData('ends_time', e.target.value)} aria-invalid={!!form.errors.ends_time} aria-describedby={form.errors.ends_time ? 'event-end-error' : undefined} className="mt-1 block w-full" />
-                                        <InputError id="event-end-error" message={form.errors.ends_time} className="mt-1" />
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                        <label className="flex items-center gap-2 text-sm text-gray-300">
-                            <input type="checkbox" checked={form.data.all_day} onChange={(e) => form.setData('all_day', e.target.checked)} className="rounded border-gray-400 bg-white/5 text-[#DC143C] focus:ring-[#DC143C]" />
-                            All day
-                        </label>
-                        <div>
-                            <InputLabel htmlFor="event-location" value="Where" />
-                            <TextInput id="event-location" value={form.data.location} onChange={(e) => form.setData('location', e.target.value)} aria-invalid={!!form.errors.location} aria-describedby={form.errors.location ? 'event-location-error' : undefined} placeholder="The site, the office, a link" className="mt-1 block w-full" />
-                            <InputError id="event-location-error" message={form.errors.location} className="mt-1" />
-                        </div>
-                        <fieldset>
-                            <legend className="block text-sm font-medium text-gray-300 mb-1.5">Who's invited</legend>
-                            {people.length === 0 ? (
-                                <p className="text-sm text-gray-400">Choose a project to see its people.</p>
-                            ) : (
-                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                    {people.map((person) => (
-                                        <label key={person.id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-gray-200">
-                                            <input type="checkbox" checked={form.data.attendee_ids.includes(person.id)} onChange={() => toggleAttendee(person.id)} className="rounded border-gray-400 bg-white/5 text-[#DC143C] focus:ring-[#DC143C]" />
-                                            {person.name}
-                                        </label>
-                                    ))}
-                                </div>
-                            )}
-                            <InputError message={form.errors.attendee_ids} className="mt-1" />
-                            <p className="mt-1.5 text-xs text-gray-400">Each person gets an email invite they can add to their own calendar.</p>
-                        </fieldset>
-                        <div>
-                            <InputLabel htmlFor="event-reminders" value="Email reminders" />
-                            <SelectInput id="event-reminders" value={form.data.reminders} onChange={(e) => form.setData('reminders', e.target.value)} className="mt-1 block w-full">
-                                {REMINDER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            <InputLabel htmlFor="event-kind" value="Kind" />
+                            <SelectInput id="event-kind" value={form.data.kind} onChange={(e) => form.setData('kind', e.target.value)} className="mt-1 block w-full">
+                                {(kinds.length ? kinds : Object.keys(KIND_LABELS)).map((k) => <option key={k} value={k}>{KIND_LABELS[k] || k}</option>)}
                             </SelectInput>
                         </div>
+                        {editing === 'new' && (
+                            <div>
+                                <InputLabel htmlFor="event-project" value="Project" />
+                                <SelectInput id="event-project" value={form.data.project_id} onChange={(e) => form.setData({ ...form.data, project_id: e.target.value, attendee_ids: [] })} aria-invalid={!!form.errors.project_id} aria-describedby={form.errors.project_id ? 'event-project-error' : undefined} className="mt-1 block w-full">
+                                    <option value="">Choose a project</option>
+                                    {writable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                </SelectInput>
+                                <InputError id="event-project-error" message={form.errors.project_id} className="mt-1" />
+                            </div>
+                        )}
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
-                            <InputLabel htmlFor="event-description" value="Notes" />
-                            <TextArea id="event-description" rows={3} value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} placeholder="What it's about, what to bring" className="mt-1 block w-full" />
+                            <InputLabel htmlFor="event-date" value="Day" />
+                            <TextInput id="event-date" type="date" value={form.data.starts_on} onChange={(e) => form.setData('starts_on', e.target.value)} aria-invalid={!!form.errors.starts_on} aria-describedby={form.errors.starts_on ? 'event-date-error' : undefined} className="mt-1 block w-full" />
+                            <InputError id="event-date-error" message={form.errors.starts_on} className="mt-1" />
                         </div>
-                        <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
-                            <Button variant="secondary" onClick={closeForm} type="button">Cancel</Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? 'Saving...' : editing === 'new' ? 'Schedule' : 'Save Changes'}
-                            </Button>
-                        </div>
-                    </form>
-                </div>
+                        {!form.data.all_day && (
+                            <>
+                                <div>
+                                    <InputLabel htmlFor="event-start" value="From" />
+                                    <TextInput id="event-start" type="time" value={form.data.starts_time} onChange={(e) => form.setData('starts_time', e.target.value)} aria-invalid={!!form.errors.starts_time} aria-describedby={form.errors.starts_time ? 'event-start-error' : undefined} className="mt-1 block w-full" />
+                                    <InputError id="event-start-error" message={form.errors.starts_time} className="mt-1" />
+                                </div>
+                                <div>
+                                    <InputLabel htmlFor="event-end" value="To" />
+                                    <TextInput id="event-end" type="time" value={form.data.ends_time} onChange={(e) => form.setData('ends_time', e.target.value)} aria-invalid={!!form.errors.ends_time} aria-describedby={form.errors.ends_time ? 'event-end-error' : undefined} className="mt-1 block w-full" />
+                                    <InputError id="event-end-error" message={form.errors.ends_time} className="mt-1" />
+                                </div>
+                            </>
+                        )}
+                    </div>
+                    <label className="flex items-center gap-2 text-sm text-gray-300">
+                        <input type="checkbox" checked={form.data.all_day} onChange={(e) => form.setData('all_day', e.target.checked)} className="rounded border-gray-400 bg-white/5 text-[#DC143C] focus:ring-[#DC143C]" />
+                        All day
+                    </label>
+                    <div>
+                        <InputLabel htmlFor="event-location" value="Where" />
+                        <TextInput id="event-location" value={form.data.location} onChange={(e) => form.setData('location', e.target.value)} aria-invalid={!!form.errors.location} aria-describedby={form.errors.location ? 'event-location-error' : undefined} placeholder="The site, the office, a link" className="mt-1 block w-full" />
+                        <InputError id="event-location-error" message={form.errors.location} className="mt-1" />
+                    </div>
+                    <fieldset>
+                        <legend className="block text-sm font-medium text-gray-300 mb-1.5">Who's invited</legend>
+                        {people.length === 0 ? (
+                            <p className="text-sm text-gray-400">Choose a project to see its people.</p>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                {people.map((person) => (
+                                    <label key={person.id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-gray-200">
+                                        <input type="checkbox" checked={form.data.attendee_ids.includes(person.id)} onChange={() => toggleAttendee(person.id)} className="rounded border-gray-400 bg-white/5 text-[#DC143C] focus:ring-[#DC143C]" />
+                                        {person.name}
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+                        <InputError message={form.errors.attendee_ids} className="mt-1" />
+                        <p className="mt-1.5 text-xs text-gray-400">Each person gets an email invite they can add to their own calendar.</p>
+                    </fieldset>
+                    <div>
+                        <InputLabel htmlFor="event-reminders" value="Email reminders" />
+                        <SelectInput id="event-reminders" value={form.data.reminders} onChange={(e) => form.setData('reminders', e.target.value)} className="mt-1 block w-full">
+                            {REMINDER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </SelectInput>
+                    </div>
+                    <div>
+                        <InputLabel htmlFor="event-description" value="Notes" />
+                        <TextArea id="event-description" rows={3} value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} placeholder="What it's about, what to bring" className="mt-1 block w-full" />
+                    </div>
+                </form>
             </Modal>
         </AuthenticatedLayout>
     );

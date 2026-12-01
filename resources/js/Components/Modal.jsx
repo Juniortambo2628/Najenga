@@ -10,6 +10,8 @@ import { Modal as KitModal } from '@okjt/ui';
  */
 const OVERLAY_CLASS = 'flex transform items-center overflow-y-auto px-4 py-6 transition-all sm:px-0';
 const BACKDROP_CLASS = 'bg-black/80 backdrop-blur-sm';
+// Najenga's widths in the kit's names (Najenga's 3xl and 4xl were a step wider).
+const KIT_WIDTHS = { sm: 'sm', md: 'md', lg: 'lg', xl: 'xl', '2xl': '2xl', '3xl': '4xl', '4xl': '5xl', '7xl': '7xl' };
 
 export default function Modal({
     children,
@@ -22,6 +24,8 @@ export default function Modal({
     title,
     subtitle,
     footer,
+    // A form: the kit's card as a sheet, its title and footer pinned (see below).
+    sheet = false,
 }) {
     const visible = show ?? isOpen ?? false;
     const [activeTab, setActiveTab] = useState(0);
@@ -48,6 +52,30 @@ export default function Modal({
     }[maxWidth];
 
     const hasTabs = tabs && tabs.length > 0;
+
+    // A form (sheet): the kit's own card, as a sheet. The title and the
+    // footer's buttons stay in view and only the body scrolls; on a phone it
+    // rises from the bottom, its height capped to the screen and clear of the
+    // home bar. Asked for, not guessed: a preview draws its own title bar.
+    if (sheet && !hasTabs) {
+        return (
+            <KitModal
+                open={visible}
+                onClose={onClose}
+                closeable={closeable}
+                showClose={closeable}
+                sheet
+                maxWidth={KIT_WIDTHS[maxWidth] ?? 'lg'}
+                title={title ? <span className="font-bold text-white">{title}</span> : undefined}
+                description={subtitle}
+                footer={footer}
+                backdropClassName={BACKDROP_CLASS}
+                className="border border-white/[0.08]"
+            >
+                {children}
+            </KitModal>
+        );
+    }
 
     return (
         <KitModal
