@@ -333,6 +333,67 @@ class TasksTest extends TestCase
         $this->assertSame(1, TaskSuggestion::count());
     }
 
+    private const COLUMN_TICKET = <<<'TXT'
+        Booking Reference / PNR TEIK8R
+           Nairobi (JKIA) to Kisumu
+          Thursday 03, December 2099
+
+          06:00                                    07:00
+          NBO                                      1h                                          KIS
+           1D                                    Non-stop
+          Basic
+                                                Flight : JM8650
+        TXT;
+
+    public function test_a_ticket_kept_as_an_expenses_receipt_suggests_its_flight(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->fakeOcr(self::COLUMN_TICKET);
+        $expense = \App\Models\Expense::factory()->create(['project_id' => $this->project->id, 'user_id' => $this->owner->id, 'title' => 'Flights to Kisumu']);
+
+        $this->actingAs($this->owner)->postJson("/expenses/{$expense->id}/receipt", [
+            'receipt' => UploadedFile::fake()->image('ticket.jpg', 600, 800),
+        ])->assertOk();
+
+        $suggestion = TaskSuggestion::sole();
+        $this->assertSame('Flight JM 8650 NBO → KIS', $suggestion->title);
+        $this->assertSame($this->project->id, $suggestion->project_id);
+        $this->assertSame($this->owner->id, $suggestion->user_id);
+    }
+
+    public function test_uploading_a_document_again_reads_it_again(): void
+    {
+        $this->fakeOcr('Nothing to do in here.');
+        $image = UploadedFile::fake()->image('ticket.png', 600, 800);
+        $bytes = file_get_contents($image->getRealPath());
+        $upload = fn () => UploadedFile::fake()->createWithContent('ticket.png', $bytes);
+        $this->actingAs($this->owner)->post('/documents', ['project_id' => $this->project->id, 'documents' => [$upload()]])->assertSessionHasNoErrors();
+        $this->assertSame(0, TaskSuggestion::count());
+
+        // The same file again, once the reader knows its layout: no second copy, but its flight.
+        $this->fakeOcr(self::COLUMN_TICKET);
+        $this->actingAs($this->owner)->post('/documents', ['project_id' => $this->project->id, 'documents' => [$upload()]])->assertSessionHasNoErrors();
+        $this->assertSame(1, \App\Models\Document::count());
+        $this->assertSame('Flight JM 8650 NBO → KIS', TaskSuggestion::sole()->title);
+    }
+
+    public function test_the_scan_reads_receipts_as_well_as_documents(): void
+    {
+        $this->fakeOcr('');
+        $expense = \App\Models\Expense::factory()->create(['project_id' => $this->project->id, 'user_id' => $this->owner->id, 'title' => 'Flights to Kisumu']);
+        \App\Models\Receipt::create(['expense_id' => $expense->id, 'filename' => 'ticket.pdf', 'original_name' => 'Jambojet itinerary.pdf', 'file_path' => 'x', 'file_size' => 1, 'mime_type' => 'application/pdf', 'extracted_text' => self::COLUMN_TICKET, 'verification_status' => 'pending']);
+
+        $this->artisan('tasks:scan-documents', ['--dry' => true])->expectsOutputToContain('Flights to Kisumu')->assertSuccessful();
+        $this->assertSame(0, TaskSuggestion::count());
+
+        $this->artisan('tasks:scan-documents')->assertSuccessful();
+        $this->artisan('tasks:scan-documents')->assertSuccessful();
+        $suggestion = TaskSuggestion::sole();
+        $this->assertSame('Flight JM 8650 NBO → KIS', $suggestion->title);
+        $this->assertSame('Jambojet itinerary.pdf', $suggestion->source_label);
+        $this->assertSame($this->owner->id, $suggestion->user_id);
+    }
+
     private function fakeOcr(string $text): void
     {
         $ocr = $this->createMock(OcrService::class);

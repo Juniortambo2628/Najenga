@@ -322,82 +322,87 @@ function AddPinModal({ point, planId, photos, onClose }) {
     const kind = PIN_KINDS.find((k) => k.value === data.kind);
 
     return (
-        <Modal show={point !== null} onClose={close} maxWidth="lg">
+        <Modal
+            sheet
+            show={point !== null}
+            onClose={close}
+            maxWidth="lg"
+            title={point ? 'Pin on the plan' : undefined}
+            footer={point ? (
+                <>
+                    <Button variant="secondary" onClick={close} type="button">Cancel</Button>
+                    <Button type="submit" form="pin-form" disabled={processing}>
+                        {processing ? 'Pinning...' : 'Pin It'}
+                    </Button>
+                </>
+            ) : undefined}
+        >
             {point && (
-                <div className="p-8">
-                    <h2 className="text-xl font-bold text-white mb-6">Pin on the plan</h2>
-                    <form onSubmit={submit} className="space-y-5">
+                <form id="pin-form" onSubmit={submit} className="space-y-5">
+                    <fieldset>
+                        <legend id="pin-kind-label" className="block text-sm font-medium text-gray-300 mb-1.5">What is it?</legend>
+                        <div role="radiogroup" aria-labelledby="pin-kind-label" aria-describedby="pin-kind-hint" className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/5 p-1 text-sm">
+                            {PIN_KINDS.map((k) => (
+                                <button
+                                    key={k.value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={data.kind === k.value}
+                                    onClick={() => setData('kind', k.value)}
+                                    className={`flex items-center justify-center gap-2 rounded-lg px-3 py-1.5 font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${data.kind === k.value ? 'bg-gradient-to-r from-[rgb(139,0,0)] to-[rgb(220,20,60)] text-white' : 'text-gray-400 hover:text-white'}`}
+                                >
+                                    <i aria-hidden="true" className={`fas ${k.icon}`} />{k.label}
+                                </button>
+                            ))}
+                        </div>
+                        <p id="pin-kind-hint" className="text-xs text-gray-400 mt-1">{kind.hint}</p>
+                        <InputError message={errors.kind || errors.x || errors.y} className="mt-1" />
+                    </fieldset>
+                    {data.kind === 'photo' ? (
                         <fieldset>
-                            <legend id="pin-kind-label" className="block text-sm font-medium text-gray-300 mb-1.5">What is it?</legend>
-                            <div role="radiogroup" aria-labelledby="pin-kind-label" aria-describedby="pin-kind-hint" className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/5 p-1 text-sm">
-                                {PIN_KINDS.map((k) => (
-                                    <button
-                                        key={k.value}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={data.kind === k.value}
-                                        onClick={() => setData('kind', k.value)}
-                                        className={`flex items-center justify-center gap-2 rounded-lg px-3 py-1.5 font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${data.kind === k.value ? 'bg-gradient-to-r from-[rgb(139,0,0)] to-[rgb(220,20,60)] text-white' : 'text-gray-400 hover:text-white'}`}
-                                    >
-                                        <i aria-hidden="true" className={`fas ${k.icon}`} />{k.label}
-                                    </button>
-                                ))}
-                            </div>
-                            <p id="pin-kind-hint" className="text-xs text-gray-400 mt-1">{kind.hint}</p>
-                            <InputError message={errors.kind || errors.x || errors.y} className="mt-1" />
+                            <legend id="pin-photo-label" className="block text-sm font-medium text-gray-300 mb-1.5">Photo</legend>
+                            {photos.length === 0 ? (
+                                <p className="mt-2 text-sm text-white/50">
+                                    This project has no photos yet. <Link href={route('photos.create')} className="text-[#DC143C] hover:text-white">Upload one</Link>, then come back.
+                                </p>
+                            ) : (
+                                <div role="radiogroup" aria-labelledby="pin-photo-label" aria-describedby={errors.photo_id ? 'pin-photo-error' : undefined} className="mt-2 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5">
+                                    {photos.map((photo) => {
+                                        const chosen = String(data.photo_id) === String(photo.id);
+                                        return (
+                                            <button
+                                                key={photo.id}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={chosen}
+                                                aria-label={photo.title || `Photo ${photo.id}`}
+                                                onClick={() => setData('photo_id', chosen ? '' : photo.id)}
+                                                className={`aspect-square overflow-hidden rounded-xl bg-white/5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${chosen ? 'ring-2 ring-[#DC143C]' : 'opacity-80 hover:opacity-100'}`}
+                                            >
+                                                {photo.thumb_url && <img loading="lazy" decoding="async" src={photo.thumb_url} alt="" className="h-full w-full object-cover" />}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            <InputError id="pin-photo-error" message={errors.photo_id} className="mt-1" />
                         </fieldset>
-                        {data.kind === 'photo' ? (
-                            <fieldset>
-                                <legend id="pin-photo-label" className="block text-sm font-medium text-gray-300 mb-1.5">Photo</legend>
-                                {photos.length === 0 ? (
-                                    <p className="mt-2 text-sm text-white/50">
-                                        This project has no photos yet. <Link href={route('photos.create')} className="text-[#DC143C] hover:text-white">Upload one</Link>, then come back.
-                                    </p>
-                                ) : (
-                                    <div role="radiogroup" aria-labelledby="pin-photo-label" aria-describedby={errors.photo_id ? 'pin-photo-error' : undefined} className="mt-2 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5">
-                                        {photos.map((photo) => {
-                                            const chosen = String(data.photo_id) === String(photo.id);
-                                            return (
-                                                <button
-                                                    key={photo.id}
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked={chosen}
-                                                    aria-label={photo.title || `Photo ${photo.id}`}
-                                                    onClick={() => setData('photo_id', chosen ? '' : photo.id)}
-                                                    className={`aspect-square overflow-hidden rounded-xl bg-white/5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${chosen ? 'ring-2 ring-[#DC143C]' : 'opacity-80 hover:opacity-100'}`}
-                                                >
-                                                    {photo.thumb_url && <img loading="lazy" decoding="async" src={photo.thumb_url} alt="" className="h-full w-full object-cover" />}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                                <InputError id="pin-photo-error" message={errors.photo_id} className="mt-1" />
-                            </fieldset>
-                        ) : null}
-                        <div>
-                            <InputLabel htmlFor="pin-body" value={data.kind === 'photo' ? 'Note (optional)' : data.kind === 'issue' ? 'What\'s wrong?' : 'Note'} />
-                            <TextArea
-                                id="pin-body"
-                                value={data.body}
-                                onChange={(e) => setData('body', e.target.value)}
-                                rows={3}
-                                placeholder={data.kind === 'issue' ? 'Socket 20 cm left of where the drawing has it' : 'Septic tank lid under the paving here'}
-                                aria-invalid={!!errors.body}
-                                aria-describedby={errors.body ? 'pin-body-error' : undefined}
-                                className="mt-1 block w-full"
-                            />
-                            <InputError id="pin-body-error" message={errors.body} className="mt-1" />
-                        </div>
-                        <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
-                            <Button variant="secondary" onClick={close} type="button">Cancel</Button>
-                            <Button type="submit" disabled={processing}>
-                                {processing ? 'Pinning...' : 'Pin It'}
-                            </Button>
-                        </div>
-                    </form>
-                </div>
+                    ) : null}
+                    <div>
+                        <InputLabel htmlFor="pin-body" value={data.kind === 'photo' ? 'Note (optional)' : data.kind === 'issue' ? 'What\'s wrong?' : 'Note'} />
+                        <TextArea
+                            id="pin-body"
+                            value={data.body}
+                            onChange={(e) => setData('body', e.target.value)}
+                            rows={3}
+                            placeholder={data.kind === 'issue' ? 'Socket 20 cm left of where the drawing has it' : 'Septic tank lid under the paving here'}
+                            aria-invalid={!!errors.body}
+                            aria-describedby={errors.body ? 'pin-body-error' : undefined}
+                            className="mt-1 block w-full"
+                        />
+                        <InputError id="pin-body-error" message={errors.body} className="mt-1" />
+                    </div>
+                </form>
             )}
         </Modal>
     );

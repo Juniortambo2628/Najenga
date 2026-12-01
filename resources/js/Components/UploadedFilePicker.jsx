@@ -144,11 +144,8 @@ export function UploadedFileList({ projectId, imagesOnly = false, multiple = fal
  */
 export default function UploadedFilePicker({ show, projectId, title = 'Use a file already uploaded', imagesOnly = false, multiple = false, pending = false, onPick, onClose }) {
     return (
-        <Modal show={show} onClose={onClose} maxWidth="2xl">
-            <div className="p-8">
-                <h2 className="text-xl font-bold text-white mb-6">{title}</h2>
-                <UploadedFileList active={show} projectId={projectId} imagesOnly={imagesOnly} multiple={multiple} pending={pending} onPick={onPick} onCancel={onClose} />
-            </div>
+        <Modal show={show} onClose={onClose} maxWidth="2xl" title={title} sheet>
+            <UploadedFileList active={show} projectId={projectId} imagesOnly={imagesOnly} multiple={multiple} pending={pending} onPick={onPick} onCancel={onClose} />
         </Modal>
     );
 }

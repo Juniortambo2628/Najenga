@@ -62,81 +62,86 @@ function CompleteModal({ checkpoint, photos, onClose }) {
     };
 
     return (
-        <Modal show={checkpoint !== null} onClose={close} maxWidth="lg">
+        <Modal
+            sheet
+            show={checkpoint !== null}
+            onClose={close}
+            maxWidth="lg"
+            title={checkpoint ? `Mark done: ${checkpoint.title}` : undefined}
+            footer={checkpoint ? (
+                <>
+                    <Button variant="secondary" onClick={close} type="button">Cancel</Button>
+                    <Button type="submit" form="checkpoint-done-form" disabled={processing}>
+                        {processing ? 'Saving...' : 'Mark Done'}
+                    </Button>
+                </>
+            ) : undefined}
+        >
             {checkpoint && (
-                <div className="p-8">
-                    <h2 className="text-xl font-bold text-white mb-6">Mark done: {checkpoint.title}</h2>
-                    <form onSubmit={submit} className="space-y-5">
-                        <fieldset>
-                            <legend id="checkpoint-photo-label" className="block text-sm font-medium text-gray-300 mb-1.5">
-                                Photo {checkpoint.requires_photo ? '(needed)' : '(optional)'}
-                            </legend>
-                            {photos.length === 0 ? (
-                                <p className="mt-2 text-sm text-white/50">
-                                    This project has no photos yet. <Link href={route('photos.create')} className="text-[#DC143C] hover:text-white">Upload one</Link>, then come back.
-                                </p>
-                            ) : (
-                                <div className="mt-2 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5" role="radiogroup" aria-labelledby="checkpoint-photo-label" aria-describedby={errors.photo_id ? 'checkpoint-photo-error' : undefined}>
-                                    {photos.map((photo) => {
-                                        const chosen = String(data.photo_id) === String(photo.id);
-                                        return (
-                                            <button
-                                                key={photo.id}
-                                                type="button"
-                                                role="radio"
-                                                aria-checked={chosen}
-                                                aria-label={photo.title || `Photo ${photo.id}`}
-                                                onClick={() => setData('photo_id', chosen ? '' : photo.id)}
-                                                className={`aspect-square overflow-hidden rounded-xl bg-white/5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${chosen ? 'ring-2 ring-[#DC143C]' : 'opacity-80 hover:opacity-100'}`}
-                                            >
-                                                {photo.thumb_url && <img loading="lazy" decoding="async" src={photo.thumb_url} alt="" className="h-full w-full object-cover" />}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                            <InputError id="checkpoint-photo-error" message={errors.photo_id} className="mt-1" />
-                        </fieldset>
-                        {checkpoint.expected_mm !== null && checkpoint.expected_mm !== undefined && (
-                            <div>
-                                <InputLabel htmlFor="checkpoint-measured" value="Measured (mm)" />
-                                <TextInput
-                                    id="checkpoint-measured"
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                    value={data.measured_mm}
-                                    onChange={(e) => setData('measured_mm', e.target.value)}
-                                    aria-invalid={!!errors.measured_mm}
-                                    aria-describedby={errors.measured_mm ? 'checkpoint-measured-error' : 'checkpoint-measured-hint'}
-                                    className="mt-1 block w-full"
-                                />
-                                <p id="checkpoint-measured-hint" className="text-xs text-gray-400 mt-1">Drawn {checkpoint.expected_mm} mm, within {checkpoint.tolerance_mm} mm.</p>
-                                <InputError id="checkpoint-measured-error" message={errors.measured_mm} className="mt-1" />
+                <form id="checkpoint-done-form" onSubmit={submit} className="space-y-5">
+                    <fieldset>
+                        <legend id="checkpoint-photo-label" className="block text-sm font-medium text-gray-300 mb-1.5">
+                            Photo {checkpoint.requires_photo ? '(needed)' : '(optional)'}
+                        </legend>
+                        {photos.length === 0 ? (
+                            <p className="mt-2 text-sm text-white/50">
+                                This project has no photos yet. <Link href={route('photos.create')} className="text-[#DC143C] hover:text-white">Upload one</Link>, then come back.
+                            </p>
+                        ) : (
+                            <div className="mt-2 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5" role="radiogroup" aria-labelledby="checkpoint-photo-label" aria-describedby={errors.photo_id ? 'checkpoint-photo-error' : undefined}>
+                                {photos.map((photo) => {
+                                    const chosen = String(data.photo_id) === String(photo.id);
+                                    return (
+                                        <button
+                                            key={photo.id}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={chosen}
+                                            aria-label={photo.title || `Photo ${photo.id}`}
+                                            onClick={() => setData('photo_id', chosen ? '' : photo.id)}
+                                            className={`aspect-square overflow-hidden rounded-xl bg-white/5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${chosen ? 'ring-2 ring-[#DC143C]' : 'opacity-80 hover:opacity-100'}`}
+                                        >
+                                            {photo.thumb_url && <img loading="lazy" decoding="async" src={photo.thumb_url} alt="" className="h-full w-full object-cover" />}
+                                        </button>
+                                    );
+                                })}
                             </div>
                         )}
+                        <InputError id="checkpoint-photo-error" message={errors.photo_id} className="mt-1" />
+                    </fieldset>
+                    {checkpoint.expected_mm !== null && checkpoint.expected_mm !== undefined && (
                         <div>
-                            <InputLabel htmlFor="checkpoint-note" value="Note" />
-                            <TextArea
-                                id="checkpoint-note"
-                                aria-invalid={!!errors.note}
-                                aria-describedby={errors.note ? 'checkpoint-note-error' : undefined}
-                                value={data.note}
-                                onChange={(e) => setData('note', e.target.value)}
-                                rows={2}
-                                placeholder="Anything worth knowing about it"
+                            <InputLabel htmlFor="checkpoint-measured" value="Measured (mm)" />
+                            <TextInput
+                                id="checkpoint-measured"
+                                type="number"
+                                min="0"
+                                step="1"
+                                value={data.measured_mm}
+                                onChange={(e) => setData('measured_mm', e.target.value)}
+                                aria-invalid={!!errors.measured_mm}
+                                aria-describedby={errors.measured_mm ? 'checkpoint-measured-error' : 'checkpoint-measured-hint'}
                                 className="mt-1 block w-full"
                             />
-                            <InputError id="checkpoint-note-error" message={errors.note} className="mt-1" />
+                            <p id="checkpoint-measured-hint" className="text-xs text-gray-400 mt-1">Drawn {checkpoint.expected_mm} mm, within {checkpoint.tolerance_mm} mm.</p>
+                            <InputError id="checkpoint-measured-error" message={errors.measured_mm} className="mt-1" />
                         </div>
-                        <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
-                            <Button variant="secondary" onClick={close} type="button">Cancel</Button>
-                            <Button type="submit" disabled={processing}>
-                                {processing ? 'Saving...' : 'Mark Done'}
-                            </Button>
-                        </div>
-                    </form>
-                </div>
+                    )}
+                    <div>
+                        <InputLabel htmlFor="checkpoint-note" value="Note" />
+                        <TextArea
+                            id="checkpoint-note"
+                            aria-invalid={!!errors.note}
+                            aria-describedby={errors.note ? 'checkpoint-note-error' : undefined}
+                            value={data.note}
+                            onChange={(e) => setData('note', e.target.value)}
+                            rows={2}
+                            placeholder="Anything worth knowing about it"
+                            className="mt-1 block w-full"
+                        />
+                        <InputError id="checkpoint-note-error" message={errors.note} className="mt-1" />
+                    </div>
+                </form>
             )}
         </Modal>
     );

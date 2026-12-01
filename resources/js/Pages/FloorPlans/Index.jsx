@@ -79,103 +79,108 @@ function AddPlanModal({ show, onClose, projects, projectId }) {
     };
 
     return (
-        <Modal show={show} onClose={close} maxWidth={choosing ? '2xl' : 'md'}>
-            <div className="p-8">
-                <h2 className="text-xl font-bold text-white mb-6">{choosing ? 'Use a file already uploaded' : 'Add a floor plan'}</h2>
-                {choosing && chosenProject ? (
-                    <UploadedFileList
-                        projectId={chosenProject}
-                        onPick={(picked) => {
-                            setUploaded(picked);
-                            setFile(null);
-                            backToForm();
-                        }}
-                        onCancel={backToForm}
-                    />
-                ) : (
-                    <form onSubmit={submit} className="space-y-5">
-                        {!projectId && (
-                            <div>
-                                <InputLabel htmlFor="plan-project-id" value="Project" />
-                                <SelectInput
-                                    id="plan-project-id"
-                                    value={form.project_id}
-                                    onChange={(e) => { setForm({ ...form, project_id: e.target.value }); setUploaded(null); }}
-                                    placeholder="Select a project"
-                                    aria-invalid={!!errors.project_id}
-                                    aria-describedby={errors.project_id ? 'plan-project-id-error' : undefined}
-                                    className="mt-1 block w-full"
-                                >
-                                    {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </SelectInput>
-                                <InputError id="plan-project-id-error" message={errors.project_id} className="mt-1" />
-                            </div>
-                        )}
+        <Modal
+            sheet
+            show={show}
+            onClose={close}
+            maxWidth={choosing ? '2xl' : 'md'}
+            title={choosing ? 'Use a file already uploaded' : 'Add a floor plan'}
+            footer={choosing && chosenProject ? undefined : (
+                <>
+                    <Button variant="secondary" onClick={close} type="button">Cancel</Button>
+                    <Button type="submit" form="add-plan-form" disabled={save.pending}>
+                        {save.pending ? 'Preparing...' : 'Add Plan'}
+                    </Button>
+                </>
+            )}
+        >
+            {choosing && chosenProject ? (
+                <UploadedFileList
+                    projectId={chosenProject}
+                    onPick={(picked) => {
+                        setUploaded(picked);
+                        setFile(null);
+                        backToForm();
+                    }}
+                    onCancel={backToForm}
+                />
+            ) : (
+                <form id="add-plan-form" onSubmit={submit} className="space-y-5">
+                    {!projectId && (
                         <div>
-                            <InputLabel htmlFor="plan-title" value="Name" />
-                            <TextInput
-                                id="plan-title"
-                                value={form.title}
-                                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                                placeholder="Ground floor"
-                                aria-invalid={!!errors.title}
-                                aria-describedby={errors.title ? 'plan-title-error' : undefined}
+                            <InputLabel htmlFor="plan-project-id" value="Project" />
+                            <SelectInput
+                                id="plan-project-id"
+                                value={form.project_id}
+                                onChange={(e) => { setForm({ ...form, project_id: e.target.value }); setUploaded(null); }}
+                                placeholder="Select a project"
+                                aria-invalid={!!errors.project_id}
+                                aria-describedby={errors.project_id ? 'plan-project-id-error' : undefined}
                                 className="mt-1 block w-full"
-                            />
-                            <InputError id="plan-title-error" message={errors.title} className="mt-1" />
-                        </div>
-                        <div>
-                            <InputLabel htmlFor="plan-level" value="Floor" />
-                            <SelectInput id="plan-level" value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} aria-invalid={!!errors.level} aria-describedby={errors.level ? 'plan-level-error' : undefined} className="mt-1 block w-full">
-                                {LEVELS.map((l) => <option key={l} value={l}>{levelName(l)}</option>)}
-                            </SelectInput>
-                            <InputError id="plan-level-error" message={errors.level} className="mt-1" />
-                        </div>
-                        <div>
-                            <InputLabel htmlFor="plan-file" value="The plan: a PDF, or a photo of a paper plan" />
-                            <input
-                                ref={fileInput}
-                                id="plan-file"
-                                type="file"
-                                accept="application/pdf,image/jpeg,image/png,image/webp"
-                                onChange={(e) => {
-                                    setFile(e.target.files?.[0] || null);
-                                    setUploaded(null);
-                                }}
-                                aria-invalid={!!errors.image}
-                                aria-describedby={errors.image ? 'plan-file-error' : 'plan-file-hint'}
-                                className="sr-only"
-                            />
-                            <div className="mt-1 flex items-center gap-3">
-                                <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()}>
-                                    <i aria-hidden="true" className="fas fa-cloud-upload-alt mr-2" />Choose file
-                                </Button>
-                                <span className="min-w-0 truncate text-sm text-gray-400">{file ? file.name : uploaded ? `${uploaded.title} (already uploaded)` : 'No file chosen'}</span>
-                            </div>
-                            <p id="plan-file-hint" className="text-xs text-gray-400 mt-1">For a PDF, its first page is used.</p>
-                            <InputError id="plan-file-error" message={errors.image} className="mt-1" />
-                        </div>
-                        {chosenProject && (
-                            <button
-                                ref={chooseLink}
-                                type="button"
-                                onClick={() => setChoosing(true)}
-                                aria-describedby={errors.document_id || errors.photo_id ? 'plan-drawing-error' : undefined}
-                                className="text-sm text-[#DC143C] hover:text-white"
                             >
-                                <i aria-hidden="true" className="fas fa-folder-open mr-1.5" />Or use a file already uploaded
-                            </button>
-                        )}
-                        <InputError id="plan-drawing-error" message={errors.document_id || errors.photo_id} className="mt-1" />
-                        <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
-                            <Button variant="secondary" onClick={close} type="button">Cancel</Button>
-                            <Button type="submit" disabled={save.pending}>
-                                {save.pending ? 'Preparing...' : 'Add Plan'}
-                            </Button>
+                                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </SelectInput>
+                            <InputError id="plan-project-id-error" message={errors.project_id} className="mt-1" />
                         </div>
-                    </form>
-                )}
-            </div>
+                    )}
+                    <div>
+                        <InputLabel htmlFor="plan-title" value="Name" />
+                        <TextInput
+                            id="plan-title"
+                            value={form.title}
+                            onChange={(e) => setForm({ ...form, title: e.target.value })}
+                            placeholder="Ground floor"
+                            aria-invalid={!!errors.title}
+                            aria-describedby={errors.title ? 'plan-title-error' : undefined}
+                            className="mt-1 block w-full"
+                        />
+                        <InputError id="plan-title-error" message={errors.title} className="mt-1" />
+                    </div>
+                    <div>
+                        <InputLabel htmlFor="plan-level" value="Floor" />
+                        <SelectInput id="plan-level" value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} aria-invalid={!!errors.level} aria-describedby={errors.level ? 'plan-level-error' : undefined} className="mt-1 block w-full">
+                            {LEVELS.map((l) => <option key={l} value={l}>{levelName(l)}</option>)}
+                        </SelectInput>
+                        <InputError id="plan-level-error" message={errors.level} className="mt-1" />
+                    </div>
+                    <div>
+                        <InputLabel htmlFor="plan-file" value="The plan: a PDF, or a photo of a paper plan" />
+                        <input
+                            ref={fileInput}
+                            id="plan-file"
+                            type="file"
+                            accept="application/pdf,image/jpeg,image/png,image/webp"
+                            onChange={(e) => {
+                                setFile(e.target.files?.[0] || null);
+                                setUploaded(null);
+                            }}
+                            aria-invalid={!!errors.image}
+                            aria-describedby={errors.image ? 'plan-file-error' : 'plan-file-hint'}
+                            className="sr-only"
+                        />
+                        <div className="mt-1 flex items-center gap-3">
+                            <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()}>
+                                <i aria-hidden="true" className="fas fa-cloud-upload-alt mr-2" />Choose file
+                            </Button>
+                            <span className="min-w-0 truncate text-sm text-gray-400">{file ? file.name : uploaded ? `${uploaded.title} (already uploaded)` : 'No file chosen'}</span>
+                        </div>
+                        <p id="plan-file-hint" className="text-xs text-gray-400 mt-1">For a PDF, its first page is used.</p>
+                        <InputError id="plan-file-error" message={errors.image} className="mt-1" />
+                    </div>
+                    {chosenProject && (
+                        <button
+                            ref={chooseLink}
+                            type="button"
+                            onClick={() => setChoosing(true)}
+                            aria-describedby={errors.document_id || errors.photo_id ? 'plan-drawing-error' : undefined}
+                            className="text-sm text-[#DC143C] hover:text-white"
+                        >
+                            <i aria-hidden="true" className="fas fa-folder-open mr-1.5" />Or use a file already uploaded
+                        </button>
+                    )}
+                    <InputError id="plan-drawing-error" message={errors.document_id || errors.photo_id} className="mt-1" />
+                </form>
+            )}
         </Modal>
     );
 }

@@ -434,78 +434,81 @@ export default function Timeline({ timelines = [], expenses = [], photos = [], d
                 )}
             </DashboardPage>
 
-            <Modal show={isModalOpen} onClose={closeModal} maxWidth="md">
-                <div className="p-8">
-                    <h2 className="text-xl font-bold text-white mb-6">
-                        Edit Milestone
-                    </h2>
-                    <form onSubmit={handleSubmit} className="space-y-5">
-                        <div>
-                            <InputLabel htmlFor="timeline-title" value="Title" />
-                            <TextInput id="timeline-title" aria-invalid={!!errors.title} aria-describedby={errors.title ? 'timeline-title-error' : undefined} value={data.title} onChange={(e) => setData('title', e.target.value)} placeholder="Milestone title" className="mt-1 block w-full" />
-                            <InputError id="timeline-title-error" message={errors.title} className="mt-1" />
-                        </div>
-                        <div>
-                            <InputLabel htmlFor="timeline-description" value="Description" />
-                            <textarea
-                                id="timeline-description"
-                                aria-invalid={!!errors.description}
-                                aria-describedby={errors.description ? 'timeline-description-error' : undefined}
-                                value={data.description}
-                                onChange={(e) => setData('description', e.target.value)}
-                                rows={3}
-                                className="mt-1 block w-full px-4 py-2.5 bg-white/[0.06] border border-white/10 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[rgb(139,0,0)] focus:border-transparent resize-none"
-                                placeholder="Describe this milestone"
-                            />
-                            <InputError id="timeline-description-error" message={errors.description} className="mt-1" />
-                        </div>
-                        <div>
-                            <InputLabel htmlFor="timeline-project-id" value="Project" />
-                            <SelectInput id="timeline-project-id" aria-invalid={!!errors.project_id} aria-describedby={errors.project_id ? 'timeline-project-id-error' : undefined} value={data.project_id} disabled placeholder="Select a project" className="mt-1 block w-full">
-                                {editableProjects(projects).map((p) => (
-                                    <option key={p.id} value={p.id}>{p.name}</option>
-                                ))}
-                            </SelectInput>
-                            <InputError id="timeline-project-id-error" message={errors.project_id} className="mt-1" />
-                        </div>
-                        <ZoneSelect
-                            id="timeline-zone-id"
-                            zones={zones}
-                            projectId={data.project_id}
-                            value={data.zone_id}
-                            onChange={(value) => setData('zone_id', value)}
-                            error={errors.zone_id}
+            <Modal
+                sheet
+                show={isModalOpen}
+                onClose={closeModal}
+                maxWidth="md"
+                title="Edit milestone"
+                footer={(
+                    <>
+                        <Button variant="secondary" onClick={closeModal} type="button">Cancel</Button>
+                        <Button type="submit" form="milestone-form" disabled={processing}>
+                            {processing ? 'Saving...' : 'Update Milestone'}
+                        </Button>
+                    </>
+                )}
+            >
+                <form id="milestone-form" onSubmit={handleSubmit} className="space-y-5">
+                    <div>
+                        <InputLabel htmlFor="timeline-title" value="Title" />
+                        <TextInput id="timeline-title" aria-invalid={!!errors.title} aria-describedby={errors.title ? 'timeline-title-error' : undefined} value={data.title} onChange={(e) => setData('title', e.target.value)} placeholder="Milestone title" className="mt-1 block w-full" />
+                        <InputError id="timeline-title-error" message={errors.title} className="mt-1" />
+                    </div>
+                    <div>
+                        <InputLabel htmlFor="timeline-description" value="Description" />
+                        <textarea
+                            id="timeline-description"
+                            aria-invalid={!!errors.description}
+                            aria-describedby={errors.description ? 'timeline-description-error' : undefined}
+                            value={data.description}
+                            onChange={(e) => setData('description', e.target.value)}
+                            rows={3}
+                            className="mt-1 block w-full px-4 py-2.5 bg-white/[0.06] border border-white/10 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[rgb(139,0,0)] focus:border-transparent resize-none"
+                            placeholder="Describe this milestone"
                         />
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <InputLabel htmlFor="timeline-start-date" value="Start Date" />
-                                <TextInput id="timeline-start-date" aria-invalid={!!errors.start_date} aria-describedby={errors.start_date ? 'timeline-start-date-error' : undefined} type="date" value={data.start_date} onChange={(e) => setData('start_date', e.target.value)} className="mt-1 block w-full" />
-                                <InputError id="timeline-start-date-error" message={errors.start_date} className="mt-1" />
-                            </div>
-                            <div>
-                                <InputLabel htmlFor="timeline-end-date" value="End Date" />
-                                <TextInput id="timeline-end-date" aria-invalid={!!errors.end_date} aria-describedby={errors.end_date ? 'timeline-end-date-error' : undefined} type="date" value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} className="mt-1 block w-full" />
-                                <InputError id="timeline-end-date-error" message={errors.end_date} className="mt-1" />
-                            </div>
+                        <InputError id="timeline-description-error" message={errors.description} className="mt-1" />
+                    </div>
+                    <div>
+                        <InputLabel htmlFor="timeline-project-id" value="Project" />
+                        <SelectInput id="timeline-project-id" aria-invalid={!!errors.project_id} aria-describedby={errors.project_id ? 'timeline-project-id-error' : undefined} value={data.project_id} disabled placeholder="Select a project" className="mt-1 block w-full">
+                            {editableProjects(projects).map((p) => (
+                                <option key={p.id} value={p.id}>{p.name}</option>
+                            ))}
+                        </SelectInput>
+                        <InputError id="timeline-project-id-error" message={errors.project_id} className="mt-1" />
+                    </div>
+                    <ZoneSelect
+                        id="timeline-zone-id"
+                        zones={zones}
+                        projectId={data.project_id}
+                        value={data.zone_id}
+                        onChange={(value) => setData('zone_id', value)}
+                        error={errors.zone_id}
+                    />
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <InputLabel htmlFor="timeline-start-date" value="Start Date" />
+                            <TextInput id="timeline-start-date" aria-invalid={!!errors.start_date} aria-describedby={errors.start_date ? 'timeline-start-date-error' : undefined} type="date" value={data.start_date} onChange={(e) => setData('start_date', e.target.value)} className="mt-1 block w-full" />
+                            <InputError id="timeline-start-date-error" message={errors.start_date} className="mt-1" />
                         </div>
                         <div>
-                            <InputLabel htmlFor="timeline-status" value="Status" />
-                            <SelectInput id="timeline-status" aria-invalid={!!errors.status} aria-describedby={errors.status ? 'timeline-status-error' : undefined} value={data.status} onChange={(e) => setData('status', e.target.value)} className="mt-1 block w-full">
-                                <option value="pending">Pending</option>
-                                <option value="in_progress">In Progress</option>
-                                <option value="completed">Completed</option>
-                                <option value="delayed">Delayed</option>
-                            </SelectInput>
-                            <InputError id="timeline-status-error" message={errors.status} className="mt-1" />
+                            <InputLabel htmlFor="timeline-end-date" value="End Date" />
+                            <TextInput id="timeline-end-date" aria-invalid={!!errors.end_date} aria-describedby={errors.end_date ? 'timeline-end-date-error' : undefined} type="date" value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} className="mt-1 block w-full" />
+                            <InputError id="timeline-end-date-error" message={errors.end_date} className="mt-1" />
                         </div>
-                        <div className="flex justify-end gap-3 pt-5 border-t border-white/10">
-                            <Button variant="secondary" onClick={closeModal} type="button">Cancel</Button>
-                            <Button type="submit" disabled={processing}>
-                                {processing ? 'Saving...' : 'Update Milestone'}
-                            </Button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                    <div>
+                        <InputLabel htmlFor="timeline-status" value="Status" />
+                        <SelectInput id="timeline-status" aria-invalid={!!errors.status} aria-describedby={errors.status ? 'timeline-status-error' : undefined} value={data.status} onChange={(e) => setData('status', e.target.value)} className="mt-1 block w-full">
+                            <option value="pending">Pending</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="delayed">Delayed</option>
+                        </SelectInput>
+                        <InputError id="timeline-status-error" message={errors.status} className="mt-1" />
+                    </div>
+                </form>
             </Modal>
         </AuthenticatedLayout>
     );
