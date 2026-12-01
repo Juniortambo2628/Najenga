@@ -89,15 +89,16 @@ class TaskDetector
             // flight is written above its date.
             $block = $line;
             $taken = 0;
-            foreach (array_slice($lines, $i + 1, 12) as $next) {
-                if ($this->firstDate($next, $today)) {
+            foreach (array_slice($lines, $i + 1, 20) as $next) {
+                // Up to the next flight's date, or the fare summary after the last one.
+                if ($this->firstDate($next, $today) || preg_match('/^\s*(?:summary|outbound|return|total|fare|price)\b/i', $next)) {
                     break;
                 }
                 if (trim($next) === '') {
                     continue;
                 }
                 $block .= "\n" . $next;
-                if (++$taken === 6) {
+                if (++$taken === 12) {
                     break;
                 }
             }
@@ -155,7 +156,9 @@ class TaskDetector
         // "NBO - KIS", "NBO to KIS", or set out in columns on a line of their
         // own with the flight's length between them ("NBO   1h   KIS").
         if (preg_match_all('/\b([A-Z]{3})\s*(?:-|–|—|→|>|to)\s*([A-Z]{3})\b/', $block, $mm, PREG_SET_ORDER)
-            || preg_match_all('/^\s*([A-Z]{3})\s+(?:\d{1,2}\s*h(?:\s*\d{1,2}\s*m)?\s+)?([A-Z]{3})\s*$/m', $block, $mm, PREG_SET_ORDER)) {
+            || preg_match_all('/^\s*([A-Z]{3})\s+(?:\d{1,2}\s*h(?:\s*\d{1,2}\s*m)?\s+)?([A-Z]{3})\s*$/m', $block, $mm, PREG_SET_ORDER)
+            // or each on a line of its own, the departure first ("NBO" … "KIS")
+            || (preg_match_all('/^\s*([A-Z]{3})\s*$/m', $block, $codes) && count($codes[1]) >= 2 && ($mm = [[null, $codes[1][0], $codes[1][count($codes[1]) - 1]]]))) {
             foreach ($mm as $m) {
                 if (! array_intersect([$m[1], $m[2]], ['KES', 'USD', 'EUR', 'PNR', 'REF']) && $m[1] !== $m[2]) {
                     return [$m[1], $m[2]];
@@ -172,6 +175,11 @@ class TaskDetector
         if (preg_match('/\b(?:dep(?:art(?:s|ure)?)?|std|etd)\b[^0-9\n]{0,12}' . $this->timePattern() . '/i', $block, $m)) {
             return $this->toTime($m[1], $m[2] ?? null, $m[3] ?? null);
         }
+        // Else the first clock time ("14:00"), before anything like a flight's
+        // length ("1h"), which would read as one o'clock.
+        if (preg_match('/(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])/', $block, $m)) {
+            return $this->toTime($m[1], $m[2], null);
+        }
 
         return $this->firstTime($block);
     }
@@ -180,7 +188,8 @@ class TaskDetector
     {
         // The label in any case ("Booking Reference / PNR"); the code itself in
         // capitals, so the end of a word ("Ref|erence") isn't taken for one.
-        if (preg_match('/(?:PNR|booking\s*(?:reference|ref|code)|reservation\s*(?:code|number)|confirmation\s*(?:code|number))(?:\s*\/\s*PNR)?\s*[:\/#]?\s*(?<![A-Za-z0-9])((?-i:[A-Z0-9]{6}))(?![A-Za-z0-9])/i', $text, $m)) {
+        // The code may run on from its label ("PNRX68FYC"), as some PDF readers give it.
+        if (preg_match('/(?:PNR|booking\s*(?:reference|ref|code)|reservation\s*(?:code|number)|confirmation\s*(?:code|number))(?:\s*\/\s*PNR)?\s*[:\/#]?\s*((?-i:[A-Z0-9]{6}))(?![A-Za-z0-9])/i', $text, $m)) {
             return $m[1];
         }
 
@@ -372,7 +381,8 @@ class TaskDetector
             // 2026-07-31
             '/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/' => fn ($x) => [$x[3], $x[2], $x[1]],
             // 31st July 2026, Friday 31 July, 31-Jul-26
-            '/\b(?:' . $wd . ')?(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?[\s\-\.,]*(' . $m . ')\b\.?(?:[\s\-,]*((?:20)?\d{2})(?![:.]?\d))?/i' => fn ($x) => [$x[1], $x[2], $x[3] ?? null],
+            // (a month may run into its year, as some PDF readers give it: "Thursday03,December2026")
+            '/\b(?:' . $wd . ')?(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?[\s\-\.,]*(' . $m . ')(?![a-z])\.?(?:[\s\-,]*((?:20)?\d{2})(?![:.]?\d))?/i' => fn ($x) => [$x[1], $x[2], $x[3] ?? null],
             // July 31st, 2026
             '/\b(?:' . $wd . ')?(' . $m . ')\b\.?\s+(\d{1,2})(?![\d:.])(?:st|nd|rd|th)?(?:,?\s*((?:20)?\d{2})(?![:.]?\d))?/i' => fn ($x) => [$x[2], $x[1], $x[3] ?? null],
             // 31/07/2026 (day first, as in Kenya)
