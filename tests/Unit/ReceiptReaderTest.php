@@ -238,6 +238,35 @@ TXT);
         $this->assertSame('2026-10-20', $ticket['date']);
     }
 
+    public function test_a_flight_bookings_total_isnt_the_figure_just_below_its_label(): void
+    {
+        // As production read the Jambojet itinerary (receipt 39): "Total Paid:"
+        // with the column of figures straight after it, the outbound fare first.
+        $result = $this->reader()->read(<<<'TXT'
+Thank you for travelling with Jambojet
+Booking Reference / PNRX68FYC
+Summary
+Outbound:NBO - KIS
+2 x Fare
+Return:KIS - NBO
+2 x Fare
+Total Paid:
+KES24,800
+KES12,400
+KES10,400
+KES29,800
+KES14,900
+KES12,900
+KES54,600
+Payment Type	Visa
+Payment Date Saturday28 November 2026
+TXT);
+
+        $this->assertSame('flight', $result['kind']);
+        $this->assertSame(54600.0, $result['expenses'][0]['amount']);
+        $this->assertSame('X68FYC', $result['expenses'][0]['reference_number']);
+    }
+
     private const INVOICE = <<<'TXT'
 Mwangi Building Supplies Ltd                         Mwangi Building Supplies Ltd
 Tax invoice

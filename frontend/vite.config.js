@@ -44,7 +44,19 @@ export default defineConfig(({ command }) => ({
     ],
     dedupe: ['react', 'react-dom', 'react-router-dom', 'framer-motion', '@headlessui/react', 'axios', 'date-fns', 'react-hot-toast', '@tanstack/react-query', 'lucide-react'],
   },
-  build: { outDir: 'dist', assetsDir: 'app-assets' },
+  build: {
+    outDir: 'dist',
+    assetsDir: 'app-assets',
+    rollupOptions: {
+      output: {
+        // A module asset (pdf.js's worker) as .js, not .mjs: the server sends
+        // .mjs as application/octet-stream, and a browser won't run that.
+        assetFileNames: (asset) => (asset.names?.[0] ?? asset.name ?? '').endsWith('.mjs')
+          ? 'app-assets/[name]-[hash].js'
+          : 'app-assets/[name]-[hash][extname]',
+      },
+    },
+  },
   server: {
     port: 5174,
     fs: { allow: [here('..')] },

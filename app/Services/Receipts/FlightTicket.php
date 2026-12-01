@@ -78,9 +78,12 @@ class FlightTicket
     private function total(string $text): ?array
     {
         $num = '(\d[\d,]*(?:\.\d{1,2})?)';
-        // A labelled total: "Total Paid: KES 35,100", "Amount paid KES 12,500.00".
+        // A labelled total: "Total Paid: KES 35,100", "Amount paid KES 12,500.00",
+        // its figure on the label's own line: a PDF read as columns puts the
+        // labels above the figures, and the first figure under "Total Paid:"
+        // is then the outbound fare, not the total.
         foreach (['total\s*paid', 'amount\s*paid', 'total\s*amount', 'grand\s*total', 'total\s*fare', 'total\s*price', 'total'] as $label) {
-            if (preg_match('/\b' . $label . '\b\s*[:\-]?\s*' . self::CURRENCY . '\s*' . $num . '/i', $text, $m)) {
+            if (preg_match('/\b' . $label . '\b[ \t]*[:\-]?[ \t]*' . self::CURRENCY . '[ \t]*' . $num . '/i', $text, $m)) {
                 return [(float) str_replace(',', '', $m[2]), $this->currency($m[1])];
             }
         }
