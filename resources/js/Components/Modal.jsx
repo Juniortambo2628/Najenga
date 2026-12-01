@@ -59,7 +59,9 @@ export default function Modal({
             overlayClassName={OVERLAY_CLASS}
             backdropClassName={BACKDROP_CLASS}
             classNames={{
-                panel: `mb-6 overflow-hidden rounded-2xl shadow-2xl sm:mx-auto sm:w-full ${maxWidthClass} ${
+                // A set width on phones too: left to its content, iOS Safari sized the
+                // panel from its fields (narrow for a short form, too wide for a long option).
+                panel: `mb-6 w-full min-w-0 overflow-hidden rounded-2xl shadow-2xl sm:mx-auto ${maxWidthClass} ${
                     hasTabs
                         ? 'bg-gradient-to-br from-[#1a0508]/95 via-[#120306]/95 to-[#0a0102]/95 backdrop-blur-xl border border-white/[0.06]'
                         : 'bg-surface-overlay border border-white/[0.08]'

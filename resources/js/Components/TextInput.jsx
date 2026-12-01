@@ -19,5 +19,10 @@ export default forwardRef(function TextInput(
         }
     }, [isFocused]);
 
-    return <AdminInput bare {...props} type={type} baseClassName={FIELD_CLASSES.input} className={className} ref={localRef} />;
+    // iOS Safari draws date and time fields its own way: without appearance-none
+    // they keep a width of their own, and an empty one collapses in height.
+    const dateLike = ['date', 'time', 'datetime-local', 'month'].includes(type);
+    const classes = dateLike ? `appearance-none min-h-[2.875rem] text-left ${className}` : className;
+
+    return <AdminInput bare {...props} type={type} baseClassName={FIELD_CLASSES.input} className={classes} ref={localRef} />;
 });

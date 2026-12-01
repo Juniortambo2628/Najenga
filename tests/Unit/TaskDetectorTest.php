@@ -44,6 +44,47 @@ class TaskDetectorTest extends TestCase
         $this->assertSame(['2026-08-02', '07:30'], [$found[1]['due_on'], $found[1]['due_time']]);
     }
 
+    public function test_a_ticket_laid_out_in_columns_with_blank_lines(): void
+    {
+        // As the Jambojet itinerary PDF reads: the flight number six lines
+        // below its date, past blank lines; the airports in columns.
+        $ticket = <<<'TXT'
+        Your trip to Kisumu is confirmed!
+        Booking Reference / PNR X68FYC
+
+           Nairobi (JKIA) to Kisumu
+          Wednesday 02, December 2026
+
+          14:00                                                    15:00
+          NBO                                      1h                                          KIS
+           1D                                    Non-stop                                            -
+          Smart
+                                                Flight : JM8654
+
+
+           Kisumu to Nairobi (JKIA)
+          Friday 04, December 2026
+
+          19:35                                                    20:35
+          KIS                                      1h                                      NBO
+           -                                     Non-stop                                        1D
+          Smart
+                                                Flight : JM8679
+
+           Summary
+           Outbound: NBO - KIS                                                   KES 24,800
+        Payment Date Saturday28 November 2026
+        TXT;
+
+        $found = $this->detector->detect($ticket, ['kind' => 'flight'], CarbonImmutable::parse('2026-12-01'));
+
+        $this->assertSame([
+            ['Flight JM 8654 NBO → KIS', '2026-12-02', '14:00'],
+            ['Flight JM 8679 KIS → NBO', '2026-12-04', '19:35'],
+        ], array_map(fn ($f) => [$f['title'], $f['due_on'], $f['due_time']], $found));
+        $this->assertStringContainsString('X68FYC', $found[0]['notes']);
+    }
+
     public function test_a_flight_written_with_pm_and_no_year(): void
     {
         $found = $this->detector->detect("Jambojet booking ref ABC123\nJM 8701 NBO to KIS on 31st July at 6pm", ['kind' => 'flight'], $this->today);

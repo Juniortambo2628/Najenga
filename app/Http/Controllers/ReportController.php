@@ -38,10 +38,14 @@ class ReportController extends Controller
                     'totals' => $r->facts['totals'] ?? [],
                     'currency' => $r->facts['project']['currency'] ?? 'KES',
                     'sent_at' => $r->sent_at?->toIso8601String(),
+                    // When the facts were counted: an unsent report keeps the numbers of that moment.
+                    'counted_at' => $r->updated_at?->toIso8601String(),
                 ])->values(),
             'projects' => $projects,
             'automatic' => Project::whereIn('id', $projects->pluck('id'))->where('weekly_report_auto', true)->pluck('id')->values(),
             'thisWeek' => WeeklyFacts::weekStart()->toDateString(),
+            // Last week is the whole week to report on; this week is only so far.
+            'lastWeek' => WeeklyFacts::weekStart()->subWeek()->toDateString(),
         ]);
     }
 
