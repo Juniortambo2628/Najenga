@@ -300,6 +300,39 @@ class TasksTest extends TestCase
         $this->assertFalse(DetectTasksInDocument::readable('application/vnd.ms-excel', 'old.xls'));
     }
 
+    public function test_a_jambojet_ticket_suggests_each_flight_and_old_uploads_can_be_read_again(): void
+    {
+        // The Jambojet itinerary's layout: the flight number below its date past
+        // blank lines, the airports in columns.
+        $this->fakeOcr(<<<'TXT'
+        Booking Reference / PNR X68FYC
+           Nairobi (JKIA) to Kisumu
+          Wednesday 02, December 2099
+
+          14:00                                    15:00
+          NBO                                      1h                                          KIS
+           1D                                    Non-stop
+          Smart
+                                                Flight : JM8654
+        TXT);
+
+        $this->actingAs($this->owner)->post('/documents', [
+            'project_id' => $this->project->id,
+            'documents' => [UploadedFile::fake()->image('ticket.png', 600, 800)],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $suggestion = TaskSuggestion::sole();
+        $this->assertSame('Flight JM 8654 NBO → KIS', $suggestion->title);
+        $this->assertSame(['2099-12-02', '14:00'], [$suggestion->due_on->toDateString(), substr($suggestion->due_time, 0, 5)]);
+        $this->assertTrue($suggestion->as_event);
+
+        // A ticket uploaded before the reader knew this layout: read again by the command, once.
+        TaskSuggestion::query()->delete();
+        $this->artisan('tasks:scan-documents', ['--days' => 7])->assertSuccessful();
+        $this->artisan('tasks:scan-documents', ['--days' => 7])->assertSuccessful();
+        $this->assertSame(1, TaskSuggestion::count());
+    }
+
     private function fakeOcr(string $text): void
     {
         $ocr = $this->createMock(OcrService::class);

@@ -48,7 +48,7 @@ export default function ReportShow({ report, recipients = 0, can = {} }) {
         key: () => 'send',
     });
     const again = useAction(() => visit('post', route('reports.store'), { project_id: report.project_id, week: report.week_start }), {
-        confirm: { title: 'Write this week again?', message: 'The facts are worked out again from the records, and written up again.', confirmLabel: 'Write again' },
+        confirm: { title: 'Write this report again?', message: 'Its week is counted again from the records, and written up again.', confirmLabel: 'Write Again' },
         key: () => 'again',
     });
 

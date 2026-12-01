@@ -84,14 +84,22 @@ class TaskDetector
             }
 
             // The segment: this line and the few after it, up to the next
-            // date (a ticket lays one flight out over a block of lines); the
-            // line before only when the flight is written above its date.
+            // date (a ticket lays one flight out over a block of lines, blank
+            // lines between them not counted); the line before only when the
+            // flight is written above its date.
             $block = $line;
-            foreach (array_slice($lines, $i + 1, 4) as $next) {
+            $taken = 0;
+            foreach (array_slice($lines, $i + 1, 12) as $next) {
                 if ($this->firstDate($next, $today)) {
                     break;
                 }
+                if (trim($next) === '') {
+                    continue;
+                }
                 $block .= "\n" . $next;
+                if (++$taken === 6) {
+                    break;
+                }
             }
             if (! $this->flightNumber($block) && ! $this->route($block) && $i > 0) {
                 $block = $lines[$i - 1] . "\n" . $block;
@@ -144,7 +152,10 @@ class TaskDetector
     /** @return array{0: string, 1: string}|null airport codes, from and to */
     private function route(string $block): ?array
     {
-        if (preg_match_all('/\b([A-Z]{3})\s*(?:-|–|—|→|>|to)\s*([A-Z]{3})\b/', $block, $mm, PREG_SET_ORDER)) {
+        // "NBO - KIS", "NBO to KIS", or set out in columns on a line of their
+        // own with the flight's length between them ("NBO   1h   KIS").
+        if (preg_match_all('/\b([A-Z]{3})\s*(?:-|–|—|→|>|to)\s*([A-Z]{3})\b/', $block, $mm, PREG_SET_ORDER)
+            || preg_match_all('/^\s*([A-Z]{3})\s+(?:\d{1,2}\s*h(?:\s*\d{1,2}\s*m)?\s+)?([A-Z]{3})\s*$/m', $block, $mm, PREG_SET_ORDER)) {
             foreach ($mm as $m) {
                 if (! array_intersect([$m[1], $m[2]], ['KES', 'USD', 'EUR', 'PNR', 'REF']) && $m[1] !== $m[2]) {
                     return [$m[1], $m[2]];
@@ -167,8 +178,10 @@ class TaskDetector
 
     private function bookingReference(string $text): ?string
     {
-        if (preg_match('/(?:PNR|booking\s*(?:reference|ref|code)|reservation\s*(?:code|number)|confirmation\s*(?:code|number))\s*[:\/#]?\s*([A-Z0-9]{6})(?![A-Za-z0-9])/i', $text, $m)) {
-            return strtoupper($m[1]);
+        // The label in any case ("Booking Reference / PNR"); the code itself in
+        // capitals, so the end of a word ("Ref|erence") isn't taken for one.
+        if (preg_match('/(?:PNR|booking\s*(?:reference|ref|code)|reservation\s*(?:code|number)|confirmation\s*(?:code|number))(?:\s*\/\s*PNR)?\s*[:\/#]?\s*(?<![A-Za-z0-9])((?-i:[A-Z0-9]{6}))(?![A-Za-z0-9])/i', $text, $m)) {
+            return $m[1];
         }
 
         return null;

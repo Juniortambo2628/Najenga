@@ -263,7 +263,7 @@ export default function Create({ projects = [], zones = [], uploadLimits = { max
                                                 onChange={(e) =>
                                                     setOverrides((o) => ({ ...o, [folder.path]: e.target.value }))
                                                 }
-                                                className="bg-white/5 border border-white/20 rounded-lg px-2 py-1 text-white"
+                                                className="min-w-0 appearance-none bg-white/5 border border-white/20 rounded-lg px-2 py-1 text-white"
                                                 aria-label={`Date for all photos in ${folder.path || 'this selection'}`}
                                             />
                                         </label>

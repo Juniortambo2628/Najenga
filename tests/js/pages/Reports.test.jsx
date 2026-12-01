@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
 
 const router = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), delete: vi.fn(), get: vi.fn(), reload: vi.fn(), visit: vi.fn(), on: () => () => {} }));
 const page = vi.hoisted(() => ({
@@ -44,11 +44,21 @@ describe('weekly report facts', () => {
 });
 
 describe('Weekly reports page', () => {
-    it('lists the reports and offers this week\'s for the switcher\'s project', () => {
+    it('lists the reports and writes last week\'s by default, this week only so far', async () => {
         act(() => setActiveProjectId(5));
-        render(<ReportsIndex reports={[{ id: 9, project_id: 5, week_start: '2026-11-16', week_end: '2026-11-22', status: 'written', overall: 'A busy week.', totals: { spent: 5000, photos: 2, checkpoints_signed_off: 1, issues_open: 0 }, currency: 'KES', sent_at: null }]} projects={[{ id: 5, name: 'Karen house', role: 'owner' }]} thisWeek="2026-11-23" />);
+        router.post.mockClear();
+        const reports = [
+            { id: 10, project_id: 5, week_start: '2026-11-23', week_end: '2026-11-29', status: 'facts', overall: null, totals: { spent: 0 }, currency: 'KES', sent_at: null, counted_at: '2026-11-24T06:00:00Z' },
+            { id: 9, project_id: 5, week_start: '2026-11-09', week_end: '2026-11-15', status: 'written', overall: 'A busy week.', totals: { spent: 5000, photos: 2, checkpoints_signed_off: 1, issues_open: 0 }, currency: 'KES', sent_at: null },
+        ];
+        render(<ReportsIndex reports={reports} projects={[{ id: 5, name: 'Karen house', role: 'owner' }]} thisWeek="2026-11-23" lastWeek="2026-11-16" />);
         expect(screen.getByRole('link', { name: /A busy week/ })).toHaveAttribute('href', '/reports/9');
-        expect(screen.getByRole('button', { name: 'Write This Week\'s Report' })).toBeInTheDocument();
+        // The week under way says so, and when it was counted.
+        expect(screen.getByRole('link', { name: /so far/ })).toHaveTextContent(/counted/);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Write Last Week\'s Report' }));
+        await waitFor(() => expect(router.post).toHaveBeenCalledWith('/reports', { project_id: 5, week: '2026-11-16' }, expect.anything()));
+        expect(screen.getByRole('button', { name: 'This Week So Far' })).toBeInTheDocument();
     });
 });
 
