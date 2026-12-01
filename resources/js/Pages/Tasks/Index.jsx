@@ -308,6 +308,18 @@ export default function TasksIndex({ tasks = [], projects = [], members = {}, zo
                     } : undefined,
                 }}
             >
+                {/* Found in uploads (a ticket's flights, a quotation's last day): said on the list itself, not only under Suggested. */}
+                {group !== 'suggested' && scopedSuggestions.length > 0 && (
+                    <div className="panel mb-6 flex flex-wrap items-center gap-3 p-4">
+                        <i aria-hidden="true" className="fas fa-wand-magic-sparkles text-amber-300" />
+                        <p className="min-w-0 flex-1 text-sm text-white/70">
+                            {scopedSuggestions.length === 1 ? '1 to-do was found in your uploads and is waiting to be added or dismissed.' : `${scopedSuggestions.length} to-dos were found in your uploads and are waiting to be added or dismissed.`}
+                        </p>
+                        <Button type="button" onClick={() => { setGroup('suggested'); clear(); }}>
+                            Review Suggestions
+                        </Button>
+                    </div>
+                )}
                 {group === 'suggested' ? (
                     scopedSuggestions.length === 0 ? (
                         <EmptyState {...EMPTY.suggested} />

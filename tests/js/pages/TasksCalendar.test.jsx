@@ -45,6 +45,15 @@ describe('To-dos', () => {
         fireEvent.click(screen.getByRole('button', { name: /Add to calendar/ }));
         expect(router.post).toHaveBeenCalledWith('/task-suggestions/9/accept', { project_id: 5 }, expect.any(Object));
     });
+
+    it('says on the list itself that to-dos were found in uploads, and opens them', () => {
+        render(<Tasks tasks={tasks} projects={[{ id: 5, name: 'Karen house', role: 'owner' }]} members={{ 5: [] }} suggestions={suggestions} today="2026-12-02" />);
+
+        expect(screen.getByText(/1 to-do was found in your uploads/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Review Suggestions' }));
+        expect(screen.getByRole('button', { name: /Add to calendar/ })).toBeInTheDocument();
+        expect(screen.queryByText(/was found in your uploads/)).toBeNull();
+    });
 });
 
 describe('Calendar', () => {

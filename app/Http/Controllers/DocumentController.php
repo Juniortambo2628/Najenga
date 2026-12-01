@@ -81,8 +81,14 @@ class DocumentController extends Controller
             foreach ($request->file('documents') as $index => $file) {
                 // The same file is already in this project: keep the one copy.
                 $hash = hash_file('sha256', $file->getRealPath());
-                if (Document::where('project_id', $projectId)->where('content_hash', $hash)->exists()) {
+                $existing = Document::where('project_id', $projectId)->where('content_hash', $hash)->first();
+                if ($existing) {
                     $skipped[] = $file->getClientOriginalName();
+                    // Uploading it again still asks for its to-dos: it may have been
+                    // read before the reader knew its layout (a suggestion isn't made twice).
+                    if (\App\Jobs\DetectTasksInDocument::readable($existing->mime_type, $existing->original_name)) {
+                        \App\Jobs\DetectTasksInDocument::dispatch($existing);
+                    }
 
                     continue;
                 }

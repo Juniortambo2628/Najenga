@@ -256,6 +256,36 @@ class ReceiptProcessingService
 
         $expense->setRelation('receipt', $existing);
 
+        $this->suggestTasks($expense, (string) ($ocr['text'] ?? ''), $originalName);
+
         return $existing;
+    }
+
+    /**
+     * What a receipt asks of people (a flight on a ticket, an invoice's due
+     * day) goes to the to-do list's suggestions, however it was uploaded: on
+     * the expense, in its dialog or sheet, or from Receipt Verification. A
+     * suggestion already made isn't made twice, and reading for to-dos never
+     * stops the receipt being saved.
+     */
+    public function suggestTasks(Expense $expense, string $text, string $label = ''): void
+    {
+        $user = \Illuminate\Support\Facades\Auth::user() ?? $expense->user;
+        if (trim($text) === '' || ! $user) {
+            return;
+        }
+
+        try {
+            app(\App\Services\Tasks\TaskSuggester::class)->suggest(
+                $text,
+                app(\App\Services\Receipts\ReceiptReader::class)->read($text),
+                $user,
+                $expense->project_id,
+                $expense,
+                $label !== '' ? $label : $expense->title,
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Reading a receipt for to-dos failed: ' . $e->getMessage(), ['expense' => $expense->id]);
+        }
     }
 }
