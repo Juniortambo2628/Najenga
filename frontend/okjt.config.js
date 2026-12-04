@@ -6,6 +6,11 @@
  */
 export default {
   theme: {
+    // The public pages are light by design. 'only light' tells browsers that
+    // darken light pages on their own (Safari's Adaptive Dark Mode in iOS 27,
+    // Chrome's Auto Dark Mode) to show these colours as they are. The
+    // dashboard keeps its own dark colours (theme.dashboard, below).
+    colorScheme: 'only light',
     colors: {
       ink: '#1A1514',
       inkDeep: '#140F0E',
