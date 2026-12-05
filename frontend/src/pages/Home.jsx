@@ -89,8 +89,8 @@ const GROUPS = FEATURE_GROUPS.map((group) => ({
 /** "About Najenga" panel overlapping the bottom of the hero. */
 function HeroPanel() {
   return (
-    <div className="grid grid-cols-1 gap-4 rounded-[2rem] bg-white/85 p-4 shadow-[0_40px_90px_-40px_color-mix(in_srgb,var(--color-ink)_60%,transparent)] backdrop-blur-xl sm:p-5 lg:grid-cols-4">
-      <div className="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-white to-tint p-6 sm:p-8 lg:col-span-2">
+    <div className="grid grid-cols-1 gap-4 rounded-[2rem] bg-surface/85 p-4 shadow-[0_40px_90px_-40px_color-mix(in_srgb,var(--color-ink)_60%,transparent)] backdrop-blur-xl sm:p-5 lg:grid-cols-4">
+      <div className="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-surface to-tint p-6 sm:p-8 lg:col-span-2">
         <Eyebrow>About Najenga</Eyebrow>
         <h2 className="mt-6 !font-display text-4xl !font-light leading-[1.02] tracking-tight !text-ink sm:text-5xl">
           One build,
@@ -105,7 +105,7 @@ function HeroPanel() {
         { to: '/for-homeowners', icon: House, title: 'For homeowners', text: 'Follow your build from anywhere, and know where every shilling went.' },
         { to: '/for-contractors', icon: HardHat, title: 'For contractors', text: 'Every site, crew and client under one sign-in.' },
       ].map(({ to, icon: Icon, title, text }) => (
-        <Link key={title} to={to} className="group flex min-h-[14rem] flex-col justify-between rounded-3xl border border-line bg-white p-6 transition-shadow hover:shadow-[0_20px_50px_-30px_color-mix(in_srgb,var(--color-ink)_50%,transparent)]">
+        <Link key={title} to={to} className="group flex min-h-[14rem] flex-col justify-between rounded-3xl border border-line bg-surface p-6 transition-shadow hover:shadow-[0_20px_50px_-30px_color-mix(in_srgb,var(--color-ink)_50%,transparent)]">
           <div className="flex items-start justify-between">
             <h3 className="!font-display text-2xl !font-normal leading-tight !text-ink">{title}</h3>
             <ArrowUpRight aria-hidden="true" className="h-4 w-4 text-accent transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -189,7 +189,7 @@ export default function Home() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-60px' }}
                 transition={{ duration: 0.45, delay: i * 0.06 }}
-                className="flex flex-col rounded-3xl bg-white p-6"
+                className="flex flex-col rounded-3xl bg-surface p-6"
               >
                 <span aria-hidden="true" className="font-display text-4xl font-extralight text-accent-soft">{String(i + 1).padStart(2, '0')}</span>
                 <h3 className="mt-3 !font-sans text-base !font-semibold !text-ink">{step.title}</h3>
@@ -312,7 +312,7 @@ export default function Home() {
         <Container>
           <div className="relative isolate overflow-hidden rounded-[2rem] px-6 py-16 text-center text-white sm:px-12 sm:py-20">
             <Photo image={`${BG}/pexels-artbovich-7031607.webp`} className="-z-20" />
-            <div className="absolute inset-0 -z-10 bg-gradient-to-br from-accent-strong/90 via-ink-deep/85 to-ink-deep/90" />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-br from-[#8B0000]/90 via-ink-deep/85 to-ink-deep/90" />
             <h2 className="mx-auto max-w-3xl !font-display text-4xl !font-light leading-[1.05] tracking-tight !text-white sm:text-6xl">Start your build with a clear view of it.</h2>
             <p className="mx-auto mt-5 max-w-xl text-white/80">Set up your first project in a few minutes, and invite the people who should follow it.</p>
             <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">

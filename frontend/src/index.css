@@ -12,8 +12,9 @@
 /* Short wide screens: lists and side panels fill the window (the kit's and Najenga's `fit:`). */
 @custom-variant fit (@media (min-width: 1024px) and (min-height: 640px));
 
+/* The page's colours (Najenga's #F4F1EE and #1A1514 in light mode) follow the dark mode too. */
 body {
-  background: #F4F1EE;
-  color: #1A1514;
+  background: var(--color-tint);
+  color: var(--color-ink);
   font-family: var(--font-sans);
 }
