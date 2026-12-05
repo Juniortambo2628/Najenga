@@ -12,6 +12,20 @@
 /* Short wide screens: lists and side panels fill the window (the kit's and Najenga's `fit:`). */
 @custom-variant fit (@media (min-width: 1024px) and (min-height: 640px));
 
+/* Dark mode: shadows are black. The kit's cards, and Najenga's own below,
+   tint their shadow with --okjt-shadow (default: ink), and ink is white in
+   dark mode, which made a white glow round every card. Same selectors as
+   okjt-theme.css (the device's setting, or the toggle); the dashboard
+   (.admin-theme) keeps its own. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"], .admin-theme) {
+    --okjt-shadow: #000000;
+  }
+}
+:root[data-theme="dark"]:not(.admin-theme) {
+  --okjt-shadow: #000000;
+}
+
 /* The page's colours (Najenga's #F4F1EE and #1A1514 in light mode) follow the dark mode too. */
 body {
   background: var(--color-tint);
