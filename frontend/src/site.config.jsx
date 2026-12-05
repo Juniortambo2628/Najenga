@@ -1,4 +1,5 @@
 import { Clock3, FileText, Lock, ShieldCheck, UserLock } from 'lucide-react';
+import { ThemeToggle, useColorMode } from '@okjt/ui';
 import { useAccount } from './account';
 import { FEATURE_GROUPS } from './content/marketing';
 import { CONTACT_EMAIL, LAST_UPDATED } from './content/legal';
@@ -23,6 +24,11 @@ export const site = {
     { to: '/for-contractors', label: 'For contractors' },
     { to: '/#faq', label: 'Questions' },
   ],
+
+  // Light and dark mode (okjt.config.js theme.dark): the toggle in the top
+  // bar, and the light logo on the solid bar in dark mode.
+  themeToggle: ThemeToggle,
+  useColorMode,
 
   useAccount,
   accountLinks: {

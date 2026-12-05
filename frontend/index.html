@@ -12,8 +12,9 @@
       }
     </script>
     <meta name="theme-color" content="#8B0000" />
-    <!-- The public pages are light by design: browsers that darken pages themselves keep these colours (okjt.config.js colorScheme; `npx okjt-theme --head`). The dashboard sets its own dark scheme in CSS. -->
-    <meta name="color-scheme" content="only light" />
+    <!-- Light and dark mode (okjt.config.js; `npx okjt-theme --head`): the page's schemes before the CSS loads, and the visitor's saved choice from the top bar's toggle, applied before the first paint so the page never flashes the other mode. -->
+    <meta name="color-scheme" content="light dark" />
+    <script>(function(){try{var m=localStorage.getItem('okjt-color-mode');if(m==='light'||m==='dark')document.documentElement.setAttribute('data-theme',m)}catch(e){}})();</script>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="preconnect" href="https://fonts.bunny.net" />
     <link rel="stylesheet" href="https://fonts.bunny.net/css?family=figtree:400,500,600,700|manrope:200,300,400,500&display=swap" />
