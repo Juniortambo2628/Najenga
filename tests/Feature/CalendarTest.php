@@ -141,6 +141,9 @@ class CalendarTest extends TestCase
 
     public function test_answering_from_the_calendar_and_from_the_email_link(): void
     {
+        // The email link expires a day after the meeting ends, so answer before then.
+        CarbonImmutable::setTestNow('2026-12-09 09:00:00');
+
         $this->actingAs($this->owner)->post('/events', $this->meeting());
         $event = CalendarEvent::sole();
 
